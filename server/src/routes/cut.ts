@@ -150,6 +150,7 @@ export const SERVER_FEATURES = [
   'projectRename',
   'timelineMasterVolume',
   'audioLibrary',
+  'shares',
 ] as const
 
 /** Eine Eingabedatei: frisch hochgeladen (gehört dem Job) oder aus der Bibliothek. */

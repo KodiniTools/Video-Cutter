@@ -8,6 +8,7 @@ import ClipInspector from '@/components/timeline/ClipInspector.vue'
 import ClipNudge from '@/components/timeline/ClipNudge.vue'
 import ExportDialog from '@/components/timeline/ExportDialog.vue'
 import MediaPool from '@/components/timeline/MediaPool.vue'
+import SharedVideos from '@/components/timeline/SharedVideos.vue'
 import PreviewPlayer from '@/components/timeline/PreviewPlayer.vue'
 import ProjectDialog from '@/components/timeline/ProjectDialog.vue'
 import ProjectSettings from '@/components/timeline/ProjectSettings.vue'
@@ -101,6 +102,7 @@ function openProjects(): void {
       <div class="side">
         <MediaPool />
         <AudioFolder />
+        <SharedVideos />
         <ClipNudge />
         <ClipInspector />
         <TextInspector />

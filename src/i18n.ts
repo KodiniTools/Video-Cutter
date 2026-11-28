@@ -1357,6 +1357,30 @@ const messages = {
       },
       speed: 'Server: {sec} s je Abschnitt ({speed}× Echtzeit)',
     },
+    timelineShare: {
+      title: 'Geteilte Videos',
+      create: '🔗 Link zum Teilen',
+      creating: 'Link wird erstellt …',
+      link: 'Link zum Teilen',
+      copy: 'Link kopieren',
+      copied: '✓ Kopiert',
+      copyTitle: 'Link in die Zwischenablage kopieren',
+      copyFailed:
+        'Der Browser erlaubt das Kopieren nicht. Öffne den Link mit ↗ und kopiere die Adresse.',
+      openLink: 'Geteiltes Video ansehen',
+      delete: 'Löschen (der Link wird ungültig)',
+      offer:
+        '„Link zum Teilen“ legt dieses Video dauerhaft auf den Server und erzeugt einen geheimen Link, den jeder ohne Anmeldung öffnen kann. Herunterladen geht danach weiterhin.',
+      tooLate:
+        'Zum Teilen bitte neu exportieren und zuerst „Link zum Teilen“ wählen: Nach dem Herunterladen liegt das Video nicht mehr auf dem Server.',
+      hint: 'Jeder mit diesem Link kann das Video ansehen und herunterladen, ohne Anmeldung. Unter „Geteilte Videos“ in der Seitenleiste lässt sich der Link wieder löschen.',
+      empty: 'Noch nichts geteilt. Nach einem Export im Dialog „Link zum Teilen“ wählen.',
+      listHint:
+        'Geteilte Videos bleiben auf dem Server, bis du sie löschst. Löschen macht den Link sofort ungültig.',
+      failed: 'Das Teilen ist gerade nicht möglich.',
+      outdated:
+        'Das Backend kennt das Teilen noch nicht (veraltet). Bitte das Backend neu deployen.',
+    },
     timelineExport: {
       chapters:
         'Ein Marker wird als Kapitel in die Datei geschrieben. | {n} Marker werden als Kapitel in die Datei geschrieben.',
@@ -2846,6 +2870,28 @@ const messages = {
         stepTitle: 'Step size {ms} ms for − and +',
       },
       speed: 'Server: {sec} s per segment ({speed}× real time)',
+    },
+    timelineShare: {
+      title: 'Shared videos',
+      create: '🔗 Share link',
+      creating: 'Creating link …',
+      link: 'Share link',
+      copy: 'Copy link',
+      copied: '✓ Copied',
+      copyTitle: 'Copy the link to the clipboard',
+      copyFailed: 'The browser does not allow copying. Open the link with ↗ and copy the address.',
+      openLink: 'Watch the shared video',
+      delete: 'Delete (the link stops working)',
+      offer:
+        '“Share link” keeps this video on the server permanently and creates a secret link anyone can open without signing in. You can still download it afterwards.',
+      tooLate:
+        'To share, please export again and choose “Share link” first: after downloading, the video is no longer on the server.',
+      hint: 'Anyone with this link can watch and download the video without signing in. You can delete the link again under “Shared videos” in the sidebar.',
+      empty: 'Nothing shared yet. After an export, choose “Share link” in the dialog.',
+      listHint:
+        'Shared videos stay on the server until you delete them. Deleting makes the link invalid immediately.',
+      failed: 'Sharing is not possible right now.',
+      outdated: 'The backend does not know sharing yet (outdated). Please redeploy the backend.',
     },
     timelineExport: {
       chapters:

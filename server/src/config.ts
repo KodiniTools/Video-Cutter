@@ -127,6 +127,14 @@ export const config = {
   /** Obergrenze für alle MP3s im Ton-Ordner zusammen. */
   maxAudioLibraryTotalBytes: num('MAX_AUDIO_LIBRARY_TOTAL_MB', 5 * 1024) * 1024 * 1024,
 
+  /**
+   * Geteilte Videos (per geheimem Link abrufbar): dauerhaft, außerhalb des
+   * Backend-Ordners wie Projekte und Galerie.
+   */
+  sharesDir: process.env.SHARES_DIR ?? path.join(os.homedir(), '.video-cutter', 'shares'),
+  /** Obergrenze für alle geteilten Videos zusammen. */
+  maxSharesTotalBytes: num('MAX_SHARES_TOTAL_MB', 20 * 1024) * 1024 * 1024,
+
   /** Erlaubte Origins für CORS. */
   allowedOrigins: list('ALLOWED_ORIGINS', [
     'https://kodinitools.com',

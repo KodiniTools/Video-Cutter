@@ -13,7 +13,9 @@ import {
 } from '@/lib/renderApi'
 import { downloadUrl as startDownload, hasSavePicker, saveUrlWithPicker } from '@/lib/download'
 import { GRAPHICS_UNSUPPORTED, MissingGraphicsError } from '@/lib/graphicsApi'
+import { copyText, SHARES_UNSUPPORTED, shareUrl, type SharedVideo } from '@/lib/sharesApi'
 import { formatTimeMs } from '@/lib/timeFormat'
+import { useSharesStore } from '@/stores/shares'
 import { useTimelineStore } from '@/stores/timeline'
 import { graphicImages } from '@/timeline/graphics'
 import { losslessCheck } from '@/timeline/lossless'
@@ -140,8 +142,49 @@ async function download(ev: MouseEvent): Promise<void> {
   }
 }
 
+// --- Link zum Teilen ----------------------------------------------------------
+
+const sharesStore = useSharesStore()
+/** Das Ergebnis dieses Exports liegt als geteiltes Video auf dem Server. */
+const share = ref<SharedVideo | null>(null)
+const sharing = ref(false)
+const shareError = ref('')
+const copied = ref(false)
+const shareLink = computed(() => (share.value ? shareUrl(share.value) : ''))
+
+/**
+ * Übernimmt das fertige Video dauerhaft und zeigt den Link. Geht nur, solange
+ * das Ergebnis noch auf dem Server liegt (also vor dem Herunterladen); der
+ * Download bleibt danach weiter möglich.
+ */
+async function createShareLink(): Promise<void> {
+  if (!jobId || sharing.value || share.value) return
+  sharing.value = true
+  shareError.value = ''
+  try {
+    share.value = await sharesStore.create(jobId)
+    copied.value = await copyText(shareLink.value)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : ''
+    shareError.value =
+      msg === SHARES_UNSUPPORTED ? t('timelineShare.outdated') : msg || t('timelineShare.failed')
+  } finally {
+    sharing.value = false
+  }
+}
+
+async function copyShareLink(ev: Event): Promise<void> {
+  copied.value = await copyText(shareLink.value)
+  // Ohne Zugriff auf die Zwischenablage: Link markieren zum Kopieren von Hand.
+  if (!copied.value)
+    (ev.currentTarget as HTMLElement).parentElement?.querySelector('input')?.select()
+}
+
 async function start(): Promise<void> {
   phase.value = 'running'
+  share.value = null
+  shareError.value = ''
+  copied.value = false
   progress.value = 0
   error.value = ''
   downloaded.value = false
@@ -343,8 +386,49 @@ onBeforeUnmount(discard)
         <p v-if="losslessMissed" class="error" data-testid="export-lossless-missed">
           {{ t('timelineExport.lossless.missed') }}
         </p>
+        <div v-if="share" class="share" data-testid="export-share">
+          <label class="field">
+            <span>{{ t('timelineShare.link') }}</span>
+            <span class="name">
+              <input
+                type="text"
+                readonly
+                :value="shareLink"
+                data-testid="export-share-link"
+                @focus="($event.target as HTMLInputElement).select()"
+              />
+              <button
+                type="button"
+                class="btn"
+                data-testid="export-share-copy"
+                @click="copyShareLink"
+              >
+                {{ t(copied ? 'timelineShare.copied' : 'timelineShare.copy') }}
+              </button>
+            </span>
+          </label>
+          <p class="summary">{{ t('timelineShare.hint') }}</p>
+        </div>
+        <template v-else>
+          <p v-if="shareError" class="error" role="alert" data-testid="export-share-error">
+            {{ shareError }}
+          </p>
+          <p v-else class="summary">
+            {{ t(downloaded ? 'timelineShare.tooLate' : 'timelineShare.offer') }}
+          </p>
+        </template>
         <div class="actions">
           <button type="button" class="btn" @click="close">{{ t('timelineExport.close') }}</button>
+          <button
+            v-if="!share"
+            type="button"
+            class="btn"
+            :disabled="downloaded || sharing || saving"
+            data-testid="export-share-create"
+            @click="createShareLink"
+          >
+            {{ t(sharing ? 'timelineShare.creating' : 'timelineShare.create') }}
+          </button>
           <a
             v-if="!downloaded"
             class="btn primary"
@@ -467,6 +551,19 @@ onBeforeUnmount(discard)
 progress {
   width: 100%;
   accent-color: var(--ds-accent);
+}
+.share {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+.share input {
+  flex: 1;
+  min-width: 0;
+}
+.btn:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .actions {
   display: flex;
