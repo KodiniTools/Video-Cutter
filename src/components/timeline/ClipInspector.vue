@@ -5,6 +5,8 @@ import EnvelopeEditor from './EnvelopeEditor.vue'
 import RangeSpinner from './RangeSpinner.vue'
 import { formatSpeedFactor, SPEED_STEPS, speedFactor } from '@/lib/clipSpeed'
 import { formatTimeMs } from '@/lib/timeFormat'
+import { AUDIO_LIBRARY_UNSUPPORTED } from '@/lib/audioLibraryApi'
+import { useAudioLibraryStore } from '@/stores/audioLibrary'
 import { useTimelineStore } from '@/stores/timeline'
 import {
   CLIP_TRANSITIONS,
@@ -148,6 +150,37 @@ function onFadeCurve(side: FadeSide, e: Event): void {
   if (!clip || !fade) return
   const curve = (e.target as HTMLSelectElement).value as FadeCurve
   store.setClipFade(clip.id, side, { duration: fade.duration, curve })
+}
+
+// --- Als MP3 in den Ton-Ordner ----------------------------------------------------
+
+const audioLib = useAudioLibraryStore()
+const mp3Status = ref<{ clip: string; text: string; error: boolean } | null>(null)
+const mp3Saving = computed(() => audio.value !== null && audioLib.savingClip === audio.value.id)
+
+async function onSaveMp3(): Promise<void> {
+  commit()
+  const clip = audio.value
+  if (!clip || audioLib.savingClip) return
+  mp3Status.value = null
+  try {
+    const file = await audioLib.saveClip(store.doc, clip.id)
+    mp3Status.value = {
+      clip: clip.id,
+      text: t('timeline.clipInspector.mp3Saved', { name: file.name }),
+      error: false,
+    }
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : ''
+    mp3Status.value = {
+      clip: clip.id,
+      text:
+        msg === AUDIO_LIBRARY_UNSUPPORTED
+          ? t('timeline.audioFolder.outdated')
+          : msg || t('timeline.audioFolder.failed'),
+      error: true,
+    }
+  }
 }
 
 // --- Schleife ------------------------------------------------------------------
@@ -520,6 +553,29 @@ onBeforeUnmount(commit)
       <p class="hint">{{ t('timeline.clipInspector.fadeHint') }}</p>
     </fieldset>
     <EnvelopeEditor v-if="audio" :clip="audio" />
+    <template v-if="audio">
+      <button
+        type="button"
+        class="repeat"
+        :disabled="audioLib.savingClip !== null"
+        data-testid="clip-save-mp3"
+        @click="onSaveMp3"
+      >
+        {{
+          mp3Saving ? t('timeline.clipInspector.mp3Saving') : t('timeline.clipInspector.mp3Save')
+        }}
+      </button>
+      <p
+        v-if="mp3Status && mp3Status.clip === audio.id"
+        class="hint"
+        :class="{ warn: mp3Status.error }"
+        :role="mp3Status.error ? 'alert' : 'status'"
+        data-testid="clip-save-mp3-status"
+      >
+        {{ mp3Status.text }}
+      </p>
+      <p v-else class="hint">{{ t('timeline.clipInspector.mp3Hint') }}</p>
+    </template>
     <template v-if="canRepeat">
       <button
         type="button"

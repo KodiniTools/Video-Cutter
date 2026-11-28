@@ -845,6 +845,11 @@ const messages = {
         },
         fadeHint:
           'Blendet den Ton am Anfang bzw. Ende dieses Clips. Beim Teilen bleibt die Einblendung am ersten, die Ausblendung am letzten Teil.',
+        mp3Save: '💾 Als MP3 im Ton-Ordner speichern',
+        mp3Saving: 'MP3 wird erzeugt …',
+        mp3Saved: 'Gespeichert: „{name}.mp3“ (siehe Ton-Ordner).',
+        mp3Hint:
+          'Speichert genau diesen Ton-Clip (Bereich, Tempo, Lautstärke, Kurve und Blende) als eigene MP3 dauerhaft auf dem Server.',
         repeat: 'Bis zum Ende wiederholen',
         repeatHint:
           'Legt Kopien dieses Clips direkt dahinter, bis {time} (Ende der übrigen Spuren); die letzte wird passend gekürzt. Die Ausblendung wandert ans Ende.',
@@ -917,6 +922,27 @@ const messages = {
           tooShort: 'Die Aufnahme war zu kurz.',
           failed: 'Die Aufnahme ist fehlgeschlagen.',
         },
+      },
+      audioFolder: {
+        title: 'Ton-Ordner (MP3)',
+        refresh: 'Neu laden',
+        empty:
+          'Noch keine MP3. Ton-Clip markieren und im Feld „Clip“ „Als MP3 im Ton-Ordner speichern“ wählen.',
+        play: 'Abspielen',
+        stop: 'Anhalten',
+        download: 'Herunterladen',
+        delete: 'Vom Server löschen',
+        confirmDelete: 'Nochmal klicken zum Löschen',
+        toTimeline: '+ Timeline',
+        toTimelineTitle: 'In die Medienliste holen und am Abspielkopf einfügen',
+        added: '„{name}“ liegt am Abspielkopf und in der Medienliste.',
+        addedPoolOnly: '„{name}“ liegt in der Medienliste (am Abspielkopf war kein Platz).',
+        usage: '{used} von {max} belegt',
+        hint: 'Die MP3s bleiben dauerhaft auf dem Server, auch nach Neuladen, Neustart und Deploy, bis du sie löschst.',
+        failed: 'Der Ton-Ordner ist gerade nicht erreichbar.',
+        playFailed: 'Die MP3 lässt sich nicht abspielen.',
+        outdated:
+          'Das Backend kennt den Ton-Ordner noch nicht (veraltet). Bitte das Backend neu deployen.',
       },
       voiceOver: {
         open: '🗣 KI-Sprecher',
@@ -2318,6 +2344,11 @@ const messages = {
         },
         fadeHint:
           'Fades the sound at the start or end of this clip. When you split it, the fade-in stays on the first part and the fade-out on the last.',
+        mp3Save: '💾 Save as MP3 in the audio folder',
+        mp3Saving: 'Creating MP3 …',
+        mp3Saved: 'Saved: “{name}.mp3” (see audio folder).',
+        mp3Hint:
+          'Saves exactly this audio clip (range, speed, volume, curve and fade) as its own MP3, permanently on the server.',
         repeat: 'Repeat until the end',
         repeatHint:
           'Places copies of this clip right behind it, up to {time} (end of the other tracks); the last one is shortened to fit. The fade-out moves to the end.',
@@ -2389,6 +2420,27 @@ const messages = {
           tooShort: 'The recording was too short.',
           failed: 'The recording failed.',
         },
+      },
+      audioFolder: {
+        title: 'Audio folder (MP3)',
+        refresh: 'Reload',
+        empty:
+          'No MP3 yet. Select an audio clip and choose “Save as MP3 in the audio folder” in the “Clip” panel.',
+        play: 'Play',
+        stop: 'Stop',
+        download: 'Download',
+        delete: 'Delete from server',
+        confirmDelete: 'Click again to delete',
+        toTimeline: '+ Timeline',
+        toTimelineTitle: 'Add to the media list and insert at the playhead',
+        added: '“{name}” is at the playhead and in the media list.',
+        addedPoolOnly: '“{name}” is in the media list (no room at the playhead).',
+        usage: '{used} of {max} used',
+        hint: 'The MP3s stay on the server permanently, even after reloading, restarts and deploys, until you delete them.',
+        failed: 'The audio folder is not reachable right now.',
+        playFailed: 'The MP3 cannot be played.',
+        outdated:
+          'The backend does not know the audio folder yet (outdated). Please redeploy the backend.',
       },
       voiceOver: {
         open: '🗣 AI voice-over',

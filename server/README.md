@@ -94,6 +94,13 @@ Jedes erzeugte Bild landet zusätzlich dauerhaft in der **Galerie** (`GALLERY_DI
 `~/.video-cutter/gallery`, Limit `MAX_GALLERY_TOTAL_MB`): `GET /api/ai/gallery`,
 `GET /api/ai/gallery/:id/file|thumb`, `DELETE /api/ai/gallery/:id`.
 
+**Ton-Ordner (MP3):** `POST /api/audio-library { doc, clipId, name? }` erzeugt aus einem Ton-Clip
+der Timeline (Bereich, Tempo, Lautstärke, Kurve, Blende) eine MP3 und legt sie dauerhaft in
+`AUDIO_LIBRARY_DIR` ab (Standard `~/.video-cutter/audio`, Limit `MAX_AUDIO_LIBRARY_TOTAL_MB`, 5 GB).
+`GET /api/audio-library`, `GET /api/audio-library/:id/file[?download=1]`,
+`POST /api/audio-library/:id/media` (zurück in die Medienliste), `DELETE /api/audio-library/:id`.
+Feature `audioLibrary`.
+
 **KI-Videos (Gemini Omni, gleicher Schlüssel):** `POST /api/ai/video-prompt` (Claude) und
 `POST /api/ai/video { prompt, width, height, duration }` (3–15 s, 16:9 oder 9:16). Das Video
 kommt als normales Video in die Bibliothek und dauerhaft in die Galerie

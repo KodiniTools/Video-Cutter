@@ -12,6 +12,8 @@ import { previewRouter } from './routes/preview'
 import { graphicsRouter } from './routes/graphics'
 import { renderRouter } from './routes/render'
 import { qualityRouter } from './routes/quality'
+import { audioLibraryRouter } from './routes/audioLibrary'
+import { audioLibrary } from './lib/audioLibrary'
 import { previewStore } from './lib/render/preview'
 import { graphicStore } from './lib/render/graphics'
 import { mediaStore } from './lib/media'
@@ -39,6 +41,10 @@ async function bootstrap(): Promise<void> {
   console.log(`Projekte: ${config.projectsDir}`)
   await gallery.init()
   console.log(`Galerie (KI-Bilder): ${gallery.list().length} Bilder in ${config.galleryDir}`)
+  await audioLibrary.init()
+  console.log(
+    `Ton-Ordner (MP3): ${audioLibrary.list().length} Dateien in ${config.audioLibraryDir}`,
+  )
   const fonts = await initCustomFonts(config.customFontsDir, config.tmpDir)
   console.log(`Eigene Schriften: ${fonts.length} aus ${config.customFontsDir}`)
   const ai = aiStatus()
@@ -95,6 +101,7 @@ async function bootstrap(): Promise<void> {
   app.use('/api', graphicsRouter)
   app.use('/api', renderRouter)
   app.use('/api', qualityRouter)
+  app.use('/api', audioLibraryRouter)
 
   // 404
   app.use((_req, res) => res.status(404).json({ error: 'Nicht gefunden.' }))
