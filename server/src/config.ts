@@ -118,6 +118,15 @@ export const config = {
   /** Obergrenze für alle Galerie-Bilder zusammen. */
   maxGalleryTotalBytes: num('MAX_GALLERY_TOTAL_MB', 10 * 1024) * 1024 * 1024,
 
+  /**
+   * Ton-Ordner: Ton-Clips der Timeline als MP3 (dauerhaft, außerhalb des
+   * Backend-Ordners wie Projekte und Galerie).
+   */
+  audioLibraryDir:
+    process.env.AUDIO_LIBRARY_DIR ?? path.join(os.homedir(), '.video-cutter', 'audio'),
+  /** Obergrenze für alle MP3s im Ton-Ordner zusammen. */
+  maxAudioLibraryTotalBytes: num('MAX_AUDIO_LIBRARY_TOTAL_MB', 5 * 1024) * 1024 * 1024,
+
   /** Erlaubte Origins für CORS. */
   allowedOrigins: list('ALLOWED_ORIGINS', [
     'https://kodinitools.com',
