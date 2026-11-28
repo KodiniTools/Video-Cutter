@@ -101,6 +101,13 @@ der Timeline (Bereich, Tempo, Lautstärke, Kurve, Blende) eine MP3 und legt sie 
 `POST /api/audio-library/:id/media` (zurück in die Medienliste), `DELETE /api/audio-library/:id`.
 Feature `audioLibrary`.
 
+**Geteilte Videos:** `POST /api/shares { jobId }` übernimmt das fertige, noch nicht abgeholte
+Ergebnis eines Exports dauerhaft nach `SHARES_DIR` (Standard `~/.video-cutter/shares`, Limit
+`MAX_SHARES_TOTAL_MB`, 20 GB) und vergibt einen geheimen Schlüssel. `GET /api/shares`,
+`DELETE /api/shares/:id` (Link wird ungültig). Öffentlich abrufbar ist nur
+`GET /api/share/:token[/:name][?download=1]`; dafür braucht Nginx eine Ausnahme vom
+Zugangsschutz (siehe `deploy/nginx-video-cutter-api.conf`). Feature `shares`.
+
 **KI-Videos (Gemini Omni, gleicher Schlüssel):** `POST /api/ai/video-prompt` (Claude) und
 `POST /api/ai/video { prompt, width, height, duration }` (3–15 s, 16:9 oder 9:16). Das Video
 kommt als normales Video in die Bibliothek und dauerhaft in die Galerie

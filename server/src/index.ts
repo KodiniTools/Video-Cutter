@@ -14,6 +14,8 @@ import { renderRouter } from './routes/render'
 import { qualityRouter } from './routes/quality'
 import { audioLibraryRouter } from './routes/audioLibrary'
 import { audioLibrary } from './lib/audioLibrary'
+import { sharesRouter } from './routes/shares'
+import { shareStore } from './lib/shares'
 import { previewStore } from './lib/render/preview'
 import { graphicStore } from './lib/render/graphics'
 import { mediaStore } from './lib/media'
@@ -45,6 +47,8 @@ async function bootstrap(): Promise<void> {
   console.log(
     `Ton-Ordner (MP3): ${audioLibrary.list().length} Dateien in ${config.audioLibraryDir}`,
   )
+  await shareStore.init()
+  console.log(`Geteilte Videos: ${shareStore.list().length} in ${config.sharesDir}`)
   const fonts = await initCustomFonts(config.customFontsDir, config.tmpDir)
   console.log(`Eigene Schriften: ${fonts.length} aus ${config.customFontsDir}`)
   const ai = aiStatus()
@@ -102,6 +106,7 @@ async function bootstrap(): Promise<void> {
   app.use('/api', renderRouter)
   app.use('/api', qualityRouter)
   app.use('/api', audioLibraryRouter)
+  app.use('/api', sharesRouter)
 
   // 404
   app.use((_req, res) => res.status(404).json({ error: 'Nicht gefunden.' }))
