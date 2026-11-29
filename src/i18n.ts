@@ -995,6 +995,8 @@ const messages = {
           'Einen Clip mit Ton in der Timeline markieren, dann lassen sich Untertitel erzeugen.',
         forClip: 'Für: {name}',
         subtitleLanguage: 'Sprache der Untertitel',
+        noSpeechIn:
+          'Im Ton von „{name}“ wurde keine Sprache gefunden, deshalb gibt es keine Untertitel. Liegt die Sprache auf einer anderen Spur (z. B. Sprecher oder Musik), markiere dort den Ton-Clip und versuche es erneut.',
         subtitlesHint:
           'Erkennt die Sprache (dauert je nach Länge einige Minuten) und legt die Untertitel als Text-Clips auf eine Ebenen-Spur, passend zu Lage, Schnitt und Tempo des Clips. Jeder Text lässt sich danach einzeln bearbeiten.',
         subtitlesPartly:
@@ -2515,6 +2517,8 @@ const messages = {
         pickClip: 'Select a clip with sound in the timeline to create subtitles.',
         forClip: 'For: {name}',
         subtitleLanguage: 'Subtitle language',
+        noSpeechIn:
+          'No speech was found in the audio of “{name}”, so there are no subtitles. If the speech is on another track (e.g. narrator or music), select the audio clip there and try again.',
         subtitlesHint:
           'Recognises the speech (takes a few minutes depending on length) and puts the subtitles as text clips on a layer track, matching the position, trim and speed of the clip. Each text can be edited afterwards.',
         subtitlesPartly: '{n} subtitles added, {m} left out (outside the clip or too short).',

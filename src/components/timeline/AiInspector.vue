@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { storeToRefs } from 'pinia'
 import {
@@ -80,6 +80,18 @@ watch(
   },
 )
 
+/**
+ * Kasten mit Fortschritt, Ergebnis und Fehler. Er haftet am unteren Rand der
+ * Seitenleiste; ragt die Seitenleiste selbst aus dem Fenster, wird er bei
+ * einer neuen Meldung ins Bild geholt.
+ */
+const statusEl = ref<HTMLElement | null>(null)
+watch([notice, error], async ([n, e]) => {
+  if (!n && !e) return
+  await nextTick()
+  statusEl.value?.scrollIntoView?.({ block: 'nearest' })
+})
+
 const outdated = computed(() => statusChecked.value && status.value === null)
 const canTranscribe = computed(() => status.value?.transcribe === true)
 const canClaude = computed(() => status.value?.claude === true)
@@ -103,7 +115,9 @@ async function onSubtitles(): Promise<void> {
   notice.value = ''
   try {
     const r = await ai.makeSubtitles(c.id, language.value, target.value)
-    if (r.added === 0) notice.value = t('ai.noSpeech')
+    if (r.added === 0 && r.dropped === 0) {
+      notice.value = t('timeline.ai.noSpeechIn', { name: clipName.value })
+    } else if (r.added === 0) notice.value = t('ai.noSpeech')
     else if (r.truncated) notice.value = t('ai.subtitlesLimited', { n: r.added })
     else if (r.dropped > 0) {
       notice.value = t('timeline.ai.subtitlesPartly', { n: r.added, m: r.dropped })
@@ -432,19 +446,28 @@ async function onTranslate(): Promise<void> {
         <p class="hint">{{ t('timeline.ai.translateHint') }}</p>
       </div>
 
-      <div v-if="running" class="running" role="status" data-testid="timeline-ai-running">
-        <span class="spinner" aria-hidden="true"></span>
-        <span class="grow">{{ taskLabel }}</span>
-        <button type="button" class="plain" data-testid="timeline-ai-cancel" @click="ai.cancel()">
-          {{ t('ai.cancel') }}
-        </button>
+      <!-- Bleibt am unteren Rand der Seitenleiste sichtbar: Das Feld ist länger
+           als der Bildschirm, die Meldung stünde sonst weit unter dem Knopf. -->
+      <div
+        v-if="running || notice || error"
+        ref="statusEl"
+        class="status"
+        data-testid="timeline-ai-status"
+      >
+        <div v-if="running" class="running" role="status" data-testid="timeline-ai-running">
+          <span class="spinner" aria-hidden="true"></span>
+          <span class="grow">{{ taskLabel }}</span>
+          <button type="button" class="plain" data-testid="timeline-ai-cancel" @click="ai.cancel()">
+            {{ t('ai.cancel') }}
+          </button>
+        </div>
+        <p v-if="notice" class="hint ok" role="status" data-testid="timeline-ai-notice">
+          {{ notice }}
+        </p>
+        <p v-if="error" class="hint warn" role="alert" data-testid="timeline-ai-error">
+          {{ error }}
+        </p>
       </div>
-      <p v-if="notice" class="hint ok" role="status" data-testid="timeline-ai-notice">
-        {{ notice }}
-      </p>
-      <p v-if="error" class="hint warn" role="alert" data-testid="timeline-ai-error">
-        {{ error }}
-      </p>
     </template>
   </section>
 </template>
@@ -516,6 +539,20 @@ select {
 }
 .hint.ok {
   color: var(--ds-success, #2e7d32);
+}
+.status {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  margin: 0 calc(-1 * var(--ds-space-2));
+  padding: var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  box-shadow: var(--ds-shadow-overlay, 0 2px 8px rgb(0 0 0 / 0.2));
 }
 .running {
   display: flex;
