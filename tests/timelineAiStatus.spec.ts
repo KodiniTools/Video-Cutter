@@ -65,6 +65,27 @@ describe('KI-Assistent: Meldung nach „Untertitel erzeugen“', () => {
     )
   })
 
+  it('Markierung wechselt während des Auftrags: Name bleibt, Knopf bleibt sichtbar', async () => {
+    const timeline = useTimelineStore()
+    const w = mount(AiInspector, { global: { plugins: [i18n] } })
+    await flushPromises()
+    await w.get('[data-testid=timeline-ai-subtitles]').trigger('click')
+    timeline.selection = []
+    await flushPromises()
+    expect(w.get('[data-testid=timeline-ai-notice]').text()).toBe(
+      i18n.global.t('timeline.ai.noSpeechIn', { name: 'fluss.mp4' }),
+    )
+    expect(w.find('[data-testid=timeline-ai-subtitles]').exists()).toBe(false)
+    expect(w.get('[data-testid=timeline-ai-subtitles-off]').attributes('disabled')).toBeDefined()
+    expect(w.get('[data-testid=timeline-ai-pick]').text()).toBe(
+      i18n.global.t('timeline.ai.pickClip'),
+    )
+    // Wieder markieren: Der Knopf ist frei für einen neuen Versuch.
+    timeline.selection = timeline.doc.tracks.flatMap((tr) => tr.clips.map((c) => c.id))
+    await flushPromises()
+    expect(w.get('[data-testid=timeline-ai-subtitles]').attributes('disabled')).toBeUndefined()
+  })
+
   it('Fehler des Servers stehen im selben Kasten', async () => {
     jobs.fail = 'Whisper-Fehler (Code 1).'
     const w = mount(AiInspector, { global: { plugins: [i18n] } })

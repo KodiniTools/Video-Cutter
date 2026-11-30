@@ -992,7 +992,7 @@ const messages = {
       },
       ai: {
         pickClip:
-          'Einen Clip mit Ton in der Timeline markieren, dann lassen sich Untertitel erzeugen.',
+          'Dafür in der Timeline genau einen Clip mit Ton anklicken (ein Video oder einen Ton-Clip, nicht zusammen mit Bildern oder Texten). Danach ist der Knopf wieder frei, auch für einen neuen Versuch.',
         forClip: 'Für: {name}',
         subtitleLanguage: 'Sprache der Untertitel',
         noSpeechIn:
@@ -2514,7 +2514,8 @@ const messages = {
         hint: 'The image clip is created in the project format ({w} × {h}) without sound and behaves like a video: trim, split and move it in the timeline. It cannot get longer than set here (at most {max} s), so choose generously.',
       },
       ai: {
-        pickClip: 'Select a clip with sound in the timeline to create subtitles.',
+        pickClip:
+          'Click exactly one clip with sound in the timeline (a video or an audio clip, not together with images or texts). The button is then available again, also for another try.',
         forClip: 'For: {name}',
         subtitleLanguage: 'Subtitle language',
         noSpeechIn:
