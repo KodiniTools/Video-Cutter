@@ -113,10 +113,12 @@ async function onSubtitles(): Promise<void> {
   if (!c || running.value) return
   error.value = ''
   notice.value = ''
+  // Name jetzt festhalten: Die Markierung kann sich ändern, während der Auftrag läuft.
+  const name = clipName.value
   try {
     const r = await ai.makeSubtitles(c.id, language.value, target.value)
     if (r.added === 0 && r.dropped === 0) {
-      notice.value = t('timeline.ai.noSpeechIn', { name: clipName.value })
+      notice.value = t('timeline.ai.noSpeechIn', { name })
     } else if (r.added === 0) notice.value = t('ai.noSpeech')
     else if (r.truncated) notice.value = t('ai.subtitlesLimited', { n: r.added })
     else if (r.dropped > 0) {
@@ -250,9 +252,15 @@ async function onTranslate(): Promise<void> {
 
       <div class="block">
         <span class="label">{{ t('ai.subtitles') }}</span>
-        <p v-if="!clip" class="hint" data-testid="timeline-ai-pick">
-          {{ t('timeline.ai.pickClip') }}
-        </p>
+        <template v-if="!clip">
+          <!-- Knopf bleibt sichtbar (gesperrt), damit er nicht wie verschwunden wirkt. -->
+          <button type="button" class="action" disabled data-testid="timeline-ai-subtitles-off">
+            {{ t('ai.makeSubtitles') }}
+          </button>
+          <p class="hint" data-testid="timeline-ai-pick">
+            {{ t('timeline.ai.pickClip') }}
+          </p>
+        </template>
         <template v-else>
           <p class="hint name" :title="clipName">
             {{ t('timeline.ai.forClip', { name: clipName }) }}
