@@ -11,6 +11,7 @@ import { rangeOnClip } from '@/timeline/cutSuggestions'
 import { envelopeLine, movePoint, visiblePoints } from '@/timeline/envelope'
 import { visibleKeys } from '@/timeline/layoutKeys'
 import { visibleGraphicKeys } from '@/timeline/graphicKeys'
+import { clipTone, type ClipTone } from '@/timeline/clipTone'
 import { clipGraphic } from '@/timeline/graphics'
 import { clipPeaks, clipThumbs, timeToPx } from '@/timeline/layout'
 import { MAX_CLIP_GAIN, type Clip } from '@/timeline/model'
@@ -266,6 +267,13 @@ const hold = computed(
   () => (props.clip.kind === 'video' || props.clip.kind === 'still') && props.clip.hold === true,
 )
 
+/**
+ * Farbton nach Art des Clips, damit sich die Elemente auf der Timeline auf
+ * einen Blick unterscheiden: Video rot, Ton grün, Bild blau, Form/Symbol/Emoji
+ * gelb, Text violett.
+ */
+const tone = computed<ClipTone>(() => clipTone(props.clip))
+
 function grab(mode: ClipGrab, event: PointerEvent): void {
   if (event.button !== 0) return
   emit('grab', props.clip.id, mode, event)
@@ -278,6 +286,7 @@ function grab(mode: ClipGrab, event: PointerEvent): void {
     class="clip"
     :class="{ selected, missing: imageMissing }"
     :data-kind="clip.kind"
+    :data-tone="tone"
     :data-clip="clip.id"
     :data-missing="imageMissing ? 'image' : undefined"
     :style="{ left: `${left}px`, width: `${width}px` }"
@@ -424,14 +433,53 @@ function grab(mode: ClipGrab, event: PointerEvent): void {
   background: var(--ds-accent);
   opacity: 0.85;
 }
-.clip[data-kind='audio'] {
-  background: var(--ds-accent-soft);
-  color: var(--ds-accent);
-}
 .clip[data-kind='text'],
 .clip[data-kind='graphic'] {
-  background: var(--ds-surface-2);
   border-style: dashed;
+}
+/* Farbe nach Art: leicht getönt, damit Vorschaubilder und Wellenform lesbar bleiben. */
+.clip[data-tone='video'] {
+  --clip-tone: #d64545;
+}
+.clip[data-tone='audio'] {
+  --clip-tone: #2e9e5b;
+}
+.clip[data-tone='image'] {
+  --clip-tone: #2f7de1;
+}
+.clip[data-tone='shape'] {
+  --clip-tone: #d9a800;
+}
+.clip[data-tone='text'] {
+  --clip-tone: #8a56d8;
+}
+.clip[data-tone] {
+  border-color: color-mix(in srgb, var(--clip-tone) 55%, var(--ds-border-strong));
+  background: color-mix(in srgb, var(--clip-tone) 22%, var(--ds-surface-2));
+}
+/* Wellenform in der Farbe des Tons. */
+.clip[data-tone='audio'] {
+  color: color-mix(in srgb, var(--clip-tone) 75%, var(--ds-text));
+}
+/* Farbstreifen am oberen Rand: auch über bunten Vorschaubildern eindeutig. */
+.clip[data-tone]::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 1;
+  height: 3px;
+  background: var(--clip-tone);
+  pointer-events: none;
+}
+/* Über den Vorschaubildern liegt derselbe Ton als Schleier. */
+.thumbs::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--clip-tone, transparent) 30%, transparent);
+  pointer-events: none;
 }
 .clip.missing {
   border: 1px solid var(--ds-danger);
@@ -464,7 +512,7 @@ function grab(mode: ClipGrab, event: PointerEvent): void {
 }
 .label {
   position: absolute;
-  top: 2px;
+  top: 5px;
   left: 4px;
   max-width: calc(100% - 8px);
   padding: 0 4px;
