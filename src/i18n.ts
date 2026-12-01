@@ -10,7 +10,7 @@ const messages = {
     drop: {
       title: 'Videos hierher ziehen oder klicken',
       hint: 'MP4, WebM, MOV … Mehrere Videos möglich. Sie werden einmal auf den Server geladen. Unbenutzte Videos löscht der Server nach etwa 2 Stunden; zum Aufbewahren als Projekt speichern.',
-      noVideo: 'Noch kein Video – lade eines hoch, um loszulegen.',
+      noVideo: 'Noch kein Video – laden Sie eines hoch, um loszulegen.',
     },
     library: {
       title: 'Meine Videos',
@@ -986,7 +986,7 @@ const messages = {
         forClip: 'Für: {name}',
         subtitleLanguage: 'Sprache der Untertitel',
         noSpeechIn:
-          'Im Ton von „{name}“ wurde keine Sprache gefunden, deshalb gibt es keine Untertitel. Liegt die Sprache auf einer anderen Spur (z. B. Sprecher oder Musik), markiere dort den Ton-Clip und versuche es erneut.',
+          'Im Ton von „{name}“ wurde keine Sprache gefunden, deshalb gibt es keine Untertitel. Liegt die Sprache auf einer anderen Spur (z. B. Sprecher oder Musik), markieren Sie dort den Ton-Clip und versuchen Sie es erneut.',
         subtitlesHint:
           'Erkennt die Sprache (dauert je nach Länge einige Minuten) und legt die Untertitel als Text-Clips auf eine Ebenen-Spur, passend zu Lage, Schnitt und Tempo des Clips. Jeder Text lässt sich danach einzeln bearbeiten.',
         subtitlesPartly:
@@ -1064,7 +1064,7 @@ const messages = {
           suggest: 'Stellen vorschlagen',
           resuggest: 'Neu vorschlagen',
           none: 'Claude hat keine passende Stelle gefunden.',
-          found: '{n} Stellen gefunden. Prüfe Art und Prompt, dann erzeugen.',
+          found: '{n} Stellen gefunden. Prüfen Sie Art und Prompt, dann erzeugen.',
           seek: 'Abspielkopf an die Stelle setzen',
           seconds: '{s} s',
           kind: 'Art',
@@ -1358,7 +1358,7 @@ const messages = {
       copied: '✓ Kopiert',
       copyTitle: 'Link in die Zwischenablage kopieren',
       copyFailed:
-        'Der Browser erlaubt das Kopieren nicht. Öffne den Link mit ↗ und kopiere die Adresse.',
+        'Der Browser erlaubt das Kopieren nicht. Öffnen Sie den Link mit ↗ und kopieren Sie die Adresse.',
       openLink: 'Geteiltes Video ansehen',
       delete: 'Löschen (der Link wird ungültig)',
       offer:

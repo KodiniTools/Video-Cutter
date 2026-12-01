@@ -24,7 +24,12 @@ describe('Texte der Oberfläche', () => {
 
   it('sprechen Besucher auf Deutsch in der Sie-Form an', () => {
     const informal = /\b(du|dir|dich|dein|deine|deinen|deinem|deiner|deines|euch|euer|eure)\b/i
-    const hits = de.filter(([, text]) => informal.test(text)).map(([key]) => key)
+    // Befehlsformen der Du-Form am Satzanfang oder nach „und“, „–“, Komma.
+    const imperative =
+      /(^|[.!?:…–,] |\bund )(lade|lege|prüfe|öffne|kopiere|markiere|versuche|wähle|klicke|ziehe|nutze|speichere|schalte|starte|warte|gib|nimm)\b(?! Sie\b)/i
+    const hits = de
+      .filter(([, text]) => informal.test(text) || imperative.test(text))
+      .map(([key]) => key)
     expect(hits).toEqual([])
   })
 
