@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import {
@@ -164,7 +165,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
   }
 
   async function guarded<T>(work: () => Promise<T>): Promise<T> {
-    if (running.value) throw new Error('Es läuft bereits ein KI-Auftrag.')
+    if (running.value) throw new Error(localizeError('Es läuft bereits ein KI-Auftrag.'))
     try {
       return await work()
     } finally {
@@ -195,7 +196,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
     return guarded(async () => {
       const before = findClip(timeline.doc, clipId)?.clip
       if (!before || (before.kind !== 'video' && before.kind !== 'audio')) {
-        throw new Error('Clip nicht gefunden.')
+        throw new Error(localizeError('Clip nicht gefunden.'))
       }
       const mediaId = before.asset
       const result = await withTranscript(mediaId, language, () =>
@@ -206,7 +207,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
       // Der Clip kann inzwischen verschoben, gekürzt oder gelöscht sein.
       const clip = findClip(timeline.doc, clipId)?.clip
       if (!clip || (clip.kind !== 'video' && clip.kind !== 'audio') || clip.asset !== mediaId) {
-        throw new Error('Der Clip wurde inzwischen entfernt.')
+        throw new Error(localizeError('Der Clip wurde inzwischen entfernt.'))
       }
       const clips: OverlayClip[] = cuesToClips(
         clip,
@@ -215,7 +216,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
         subtitleStyle(timeline.doc, useTextDefaultStore().value),
       )
       if (clips.length > 0 && !timeline.addOverlayClips(clips)) {
-        throw new Error('Die Untertitel konnten nicht eingefügt werden.')
+        throw new Error(localizeError('Die Untertitel konnten nicht eingefügt werden.'))
       }
       return {
         added: clips.length,
@@ -265,7 +266,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
     return guarded(async () => {
       const before = findClip(timeline.doc, clipId)?.clip
       if (!before || (before.kind !== 'video' && before.kind !== 'audio')) {
-        throw new Error('Clip nicht gefunden.')
+        throw new Error(localizeError('Clip nicht gefunden.'))
       }
       const mediaId = before.asset
       suggestions.value = null
@@ -400,7 +401,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
       return r ? [r] : []
     })
     if (ranges.length > 0 && !timeline.cutClipRanges(current.clipId, ranges)) {
-      throw new Error('Die Bereiche konnten nicht herausgeschnitten werden.')
+      throw new Error(localizeError('Die Bereiche konnten nicht herausgeschnitten werden.'))
     }
     suggestions.value = null
     audition.value = null
@@ -434,7 +435,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
         .map((c, i) => ({ id: c.id, patch: { text: r.texts[i] } }))
         .filter((p, i) => p.patch.text.trim() !== '' && p.patch.text !== list[i].text)
       if (patches.length > 0 && !timeline.updateClipsData(patches)) {
-        throw new Error('Die Texte konnten nicht ersetzt werden.')
+        throw new Error(localizeError('Die Texte konnten nicht ersetzt werden.'))
       }
       return { translated: patches.length, missing: r.missing }
     })
@@ -466,7 +467,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
     return guarded(async () => {
       const before = findClip(timeline.doc, clipId)?.clip
       if (!before || (before.kind !== 'video' && before.kind !== 'audio')) {
-        throw new Error('Clip nicht gefunden.')
+        throw new Error(localizeError('Clip nicht gefunden.'))
       }
       const mediaId = before.asset
       const from = timeToSeconds(before.sourceIn)
@@ -565,7 +566,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
     if (ranges.length === 0) return 0
     timeline.playing = false
     if (!timeline.apply((d) => buildShortDoc(d, current.clipId, ranges, format))) {
-      throw new Error('Der kurze Clip konnte nicht erstellt werden.')
+      throw new Error(localizeError('Der kurze Clip konnte nicht erstellt werden.'))
     }
     highlights.value = null
     suggestions.value = null
@@ -688,7 +689,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
       if (r.ok && r.info) info = r.info
       return r
     })
-    if (!ok) throw new Error('Die Kapitel konnten nicht als Marker gesetzt werden.')
+    if (!ok) throw new Error(localizeError('Die Kapitel konnten nicht als Marker gesetzt werden.'))
     return info
   }
 

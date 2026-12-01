@@ -9,6 +9,8 @@ import { probeMedia } from '../lib/probe'
 import { listModels, resolveModel, type ModelKind } from '../lib/geminiModels'
 import { clampVideoDuration, generateVideo, videoAspectFor } from '../lib/geminiVideo'
 import { ValidationError } from '../lib/validate'
+import { ownerOf } from '../lib/owner'
+import { AI_VIDEO_COST, aiQuota } from '../lib/aiQuota'
 import { aiJobs, type AiJobKind, type AiJobSnapshot } from '../lib/aiJobs'
 import {
   TRANSCRIBE_LANGUAGES,
@@ -143,7 +145,7 @@ function requireTranscript(item: MediaItem): Transcript {
 
 function requireClaude(): void {
   if (!claudeReady()) {
-    throw new ValidationError('Claude ist nicht eingerichtet (ANTHROPIC_API_KEY fehlt).', 503)
+    throw new ValidationError('Diese KI-Funktion ist auf dem Server nicht eingerichtet.', 503)
   }
 }
 
@@ -156,10 +158,22 @@ function started(res: Response, job: AiJobSnapshot): void {
   res.status(202).json({ jobId: job.id })
 }
 
-function capacity(kind: AiJobKind, res: Response): boolean {
-  if (aiJobs.hasCapacity(kind)) return true
-  busy(res)
-  return false
+/**
+ * Darf der Auftrag starten? Prüft die freie Kapazität und, für bezahlte
+ * KI-Dienste (alles außer der lokalen Transkription), die Tagesgrenze.
+ */
+function capacity(kind: AiJobKind, req: Request, res: Response, cost = 1): boolean {
+  if (!aiJobs.hasCapacity(kind)) {
+    busy(res)
+    return false
+  }
+  if (kind !== 'transcribe' && !aiQuota.take(ownerOf(req), req.ip, cost)) {
+    res.status(429).json({
+      error: 'Das Tageslimit für KI-Funktionen ist erreicht. Bitte morgen erneut versuchen.',
+    })
+    return false
+  }
+  return true
 }
 
 export const aiRouter = Router()
@@ -172,13 +186,10 @@ aiRouter.post('/ai/transcribe', json, (req: Request, res: Response) => {
     ? (body.language as TranscribeLanguage)
     : 'auto'
   if (!whisperReady()) {
-    throw new ValidationError(
-      'Die Transkription ist nicht eingerichtet (whisper.cpp oder WHISPER_MODEL fehlt).',
-      503,
-    )
+    throw new ValidationError('Die Spracherkennung ist auf dem Server nicht eingerichtet.', 503)
   }
   if (!item.info.hasAudio) throw new ValidationError('Das Video hat keine Tonspur.')
-  if (!capacity('transcribe', res)) return
+  if (!capacity('transcribe', req, res)) return
 
   // Während der Transkription darf das Video nicht gelöscht werden.
   mediaStore.acquire([item.id])
@@ -207,7 +218,7 @@ aiRouter.post('/ai/subtitles', json, (req: Request, res: Response) => {
   const target = (SUBTITLE_TARGETS as readonly unknown[]).includes(body.target)
     ? (body.target as SubtitleTarget)
     : 'original'
-  if (!capacity('claude', res)) return
+  if (!capacity('claude', req, res)) return
   const job = aiJobs.start('claude', (signal) =>
     createSubtitles(t.words, t.language, target, item.info.duration, MAX_TEXT_OVERLAYS, signal),
   )
@@ -221,7 +232,7 @@ aiRouter.post('/ai/cuts', json, (req: Request, res: Response) => {
   requireClaude()
   const raw = Number(body.minPause)
   const minPause = Number.isFinite(raw) ? Math.min(10, Math.max(0.5, raw)) : 1.2
-  if (!capacity('claude', res)) return
+  if (!capacity('claude', req, res)) return
   const job = aiJobs.start('claude', async (signal) => ({
     suggestions: await createCutSuggestions(t.words, item.info.duration, minPause, signal),
   }))
@@ -257,7 +268,7 @@ aiRouter.post('/ai/highlights', json, (req: Request, res: Response) => {
   const t = requireTranscript(item)
   requireClaude()
   const { target, from, to } = parseHighlightRequest(body, item.info.duration)
-  if (!capacity('claude', res)) return
+  if (!capacity('claude', req, res)) return
   const job = aiJobs.start('claude', async (signal) => ({
     highlights: await createHighlights(t.words, target, from, to, signal),
   }))
@@ -349,7 +360,7 @@ aiRouter.post('/ai/publish', express.json({ limit: '128kb' }), (req: Request, re
   requireClaude()
   const words = timelineWords(segments, (id) => transcriptOf.get(id) as Transcript)
   const language = transcriptOf.get(segments[0].mediaId)?.language ?? 'auto'
-  if (!capacity('claude', res)) return
+  if (!capacity('claude', req, res)) return
   const job = aiJobs.start('claude', (signal) =>
     createPublishTexts(words, language, target, duration, signal),
   )
@@ -397,7 +408,7 @@ aiRouter.post('/ai/broll', express.json({ limit: '128kb' }), (req: Request, res:
   }
   requireClaude()
   const words = timelineWords(segments, (id) => transcriptOf.get(id) as Transcript)
-  if (!capacity('claude', res)) return
+  if (!capacity('claude', req, res)) return
   const job = aiJobs.start('claude', async (signal) => ({
     suggestions: await createBrollSuggestions(words, request, duration, signal),
   }))
@@ -428,7 +439,7 @@ aiRouter.post(
     const target = (TRANSLATE_TARGETS as readonly unknown[]).includes(body.target)
       ? (body.target as TranslateTarget)
       : 'en'
-    if (!capacity('claude', res)) return
+    if (!capacity('claude', req, res)) return
     const job = aiJobs.start('claude', (signal) => translateTexts(texts, target, signal))
     started(res, job)
   },
@@ -438,10 +449,7 @@ aiRouter.post(
 
 function requireGemini(): void {
   if (!geminiReady()) {
-    throw new ValidationError(
-      'Die Bilderzeugung ist nicht eingerichtet (GEMINI_API_KEY fehlt in der Server-.env).',
-      503,
-    )
+    throw new ValidationError('Die Bilderzeugung ist auf dem Server nicht eingerichtet.', 503)
   }
 }
 
@@ -553,7 +561,7 @@ function startPromptJob(kind: 'image' | 'video', req: Request, res: Response): v
     throw new ValidationError('Bitte Stichworte eingeben oder Nachbarclips einbeziehen.')
   }
   requireClaude()
-  if (!capacity('claude', res)) return
+  if (!capacity('claude', req, res)) return
 
   const ids = refs.map((r) => r.ref.item.id)
   mediaStore.acquire(ids)
@@ -621,7 +629,8 @@ aiRouter.post('/ai/video', json, (req: Request, res: Response) => {
   const duration = clampVideoDuration(body.duration)
   const model = requireModel('video', body.model)
   requireGemini()
-  if (!capacity('video', res)) return
+  if (!capacity('video', req, res, AI_VIDEO_COST)) return
+  const owner = ownerOf(req)
   const job = aiJobs.start('video', async (signal, progress) => {
     const data = await generateVideo(
       prompt,
@@ -636,7 +645,7 @@ aiRouter.post('/ai/video', json, (req: Request, res: Response) => {
     let saved = 0
     let galleryError = ''
     try {
-      await gallery.add(data, 'video/mp4', prompt, model)
+      await gallery.add(data, 'video/mp4', prompt, model, owner)
       saved = 1
     } catch (err) {
       galleryError =
@@ -681,7 +690,8 @@ aiRouter.post('/ai/images', json, (req: Request, res: Response) => {
     : 2
   const model = requireModel('image', body.model)
   requireGemini()
-  if (!capacity('image', res)) return
+  if (!capacity('image', req, res, count)) return
+  const owner = ownerOf(req)
   const aspect = nearestAspect(size.width, size.height)
   const job = aiJobs.start('image', async (signal, progress) => {
     const r = await generateImages(
@@ -693,7 +703,7 @@ aiRouter.post('/ai/images', json, (req: Request, res: Response) => {
       progress,
       model,
     )
-    return { ...r, ...(await saveToGallery(r.images, prompt, gallery, model)), model }
+    return { ...r, ...(await saveToGallery(r.images, prompt, gallery, model, owner)), model }
   })
   started(res, job)
 })
@@ -707,6 +717,7 @@ export async function saveToGallery(
   prompt: string,
   target: Gallery = gallery,
   model = '',
+  owner?: string,
 ): Promise<{ saved: number; galleryError: string }> {
   let saved = 0
   let galleryError = ''
@@ -714,7 +725,7 @@ export async function saveToGallery(
     const img = getImage(ref.id)
     if (!img) continue
     try {
-      await target.add(img.data, img.mime, prompt, model)
+      await target.add(img.data, img.mime, prompt, model, owner)
       saved++
     } catch (err) {
       galleryError ||=
@@ -740,12 +751,12 @@ function galleryView(i: GalleryImage): GalleryImage {
   }
 }
 
-aiRouter.get('/ai/gallery', (_req: Request, res: Response, next: NextFunction) => {
+aiRouter.get('/ai/gallery', (req: Request, res: Response, next: NextFunction) => {
   gallery
     .init()
     .then(() =>
       res.json({
-        images: gallery.list().map(galleryView),
+        images: gallery.list(ownerOf(req)).map(galleryView),
         totalBytes: gallery.totalBytes,
         maxBytes: config.maxGalleryTotalBytes,
       }),
@@ -757,7 +768,7 @@ function sendGalleryFile(thumb: boolean) {
   return (req: Request, res: Response, next: NextFunction): void => {
     const id = req.params.id
     void (async () => {
-      const f = isGalleryId(id) ? await gallery.pathOf(id, thumb) : null
+      const f = isGalleryId(id) ? await gallery.pathOf(id, thumb, ownerOf(req)) : null
       if (!f) {
         res.status(404).json({ error: 'Bild nicht in der Galerie.' })
         return
@@ -783,7 +794,7 @@ aiRouter.get('/ai/gallery/:id/thumb', sendGalleryFile(true))
 aiRouter.post('/ai/gallery/:id/media', (req: Request, res: Response, next: NextFunction) => {
   const id = req.params.id
   void (async () => {
-    const img = isGalleryId(id) ? gallery.get(id) : undefined
+    const img = isGalleryId(id) ? gallery.get(id, ownerOf(req)) : undefined
     const src = img ? await gallery.pathOf(img.id, false) : null
     if (!img || !src) {
       res.status(404).json({ error: 'Video nicht in der Galerie.' })
@@ -813,7 +824,7 @@ aiRouter.post('/ai/gallery/:id/media', (req: Request, res: Response, next: NextF
 aiRouter.delete('/ai/gallery/:id', (req: Request, res: Response, next: NextFunction) => {
   const id = req.params.id
   void (async () => {
-    const ok = isGalleryId(id) && (await gallery.remove(id))
+    const ok = isGalleryId(id) && (await gallery.remove(id, ownerOf(req)))
     res.status(ok ? 200 : 404).json({ deleted: ok })
   })().catch(next)
 })
@@ -901,7 +912,7 @@ export function parseScriptRequest(body: Record<string, unknown>): ScriptRequest
 aiRouter.post('/ai/script', json, (req: Request, res: Response) => {
   const request = parseScriptRequest((req.body ?? {}) as Record<string, unknown>)
   requireClaude()
-  if (!capacity('claude', res)) return
+  if (!capacity('claude', req, res)) return
   const job = aiJobs.start('claude', (signal) =>
     request.mode === 'write'
       ? writeScript(request.idea, request.language, request.seconds, signal)
@@ -912,10 +923,7 @@ aiRouter.post('/ai/script', json, (req: Request, res: Response) => {
 
 function requireElevenlabs(): void {
   if (!elevenlabsReady()) {
-    throw new ValidationError(
-      'Der KI-Sprecher ist nicht eingerichtet (ELEVENLABS_API_KEY fehlt in der Server-.env).',
-      503,
-    )
+    throw new ValidationError('Der KI-Sprecher ist auf dem Server nicht eingerichtet.', 503)
   }
 }
 
@@ -966,7 +974,7 @@ aiRouter.post('/ai/voice-over', json, (req: Request, res: Response) => {
   const body = (req.body ?? {}) as Record<string, unknown>
   const request = parseVoiceOverRequest(body)
   requireElevenlabs()
-  if (!capacity('voice', res)) return
+  if (!capacity('voice', req, res)) return
   const name = voiceOverName(body.voiceName)
   const job = aiJobs.start('voice', async (signal, progress) => {
     progress(5)

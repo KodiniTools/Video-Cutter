@@ -77,10 +77,10 @@ describe('extractImage', () => {
 describe('geminiHttpError', () => {
   it('übersetzt typische Fehler', () => {
     expect(geminiHttpError(400, { error: { message: 'API key not valid.' } }).message).toMatch(
-      /GEMINI_API_KEY/,
+      /nicht richtig eingerichtet/,
     )
     expect(geminiHttpError(429, {}).message).toMatch(/429/)
-    expect(geminiHttpError(404, {}).message).toMatch(/GEMINI_IMAGE_MODEL/)
+    expect(geminiHttpError(404, {}).message).toMatch(/anderes Modell wählen/)
     expect(geminiHttpError(500, { error: { message: 'boom' } }).message).toMatch(/500.*boom/)
   })
 })

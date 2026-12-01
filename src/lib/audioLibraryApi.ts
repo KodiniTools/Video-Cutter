@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 import { parseMediaView, type MediaView } from './mediaApi'
@@ -52,7 +53,7 @@ async function readError(res: Response): Promise<Error> {
   // Altes Backend: Route unbekannt -> generisches „Nicht gefunden.“ bzw. HTML.
   if (res.status === 404 && (!msg || msg === 'Nicht gefunden.'))
     return new Error(AUDIO_LIBRARY_UNSUPPORTED)
-  return new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+  return new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
 }
 
 /**
@@ -97,7 +98,7 @@ export async function saveClipAsMp3(
   name?: string,
 ): Promise<AudioFile> {
   const only = clipOnlyDoc(doc, clipId)
-  if (!only) throw new Error('Kein Ton-Clip markiert.')
+  if (!only) throw new Error(localizeError('Kein Ton-Clip markiert.'))
   const res = await fetch(`${API_BASE}/api/audio-library`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -105,7 +106,7 @@ export async function saveClipAsMp3(
   })
   if (!res.ok) throw await readError(res)
   const file = parseAudioFile(((await res.json()) as { file?: unknown }).file)
-  if (!file) throw new Error(fallbackErrorMessage(502, null))
+  if (!file) throw new Error(localizeError(fallbackErrorMessage(502, null)))
   return file
 }
 

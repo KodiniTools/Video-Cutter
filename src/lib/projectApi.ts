@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 import { parseMediaView, type MediaView } from './mediaApi'
@@ -54,7 +55,8 @@ function num(v: unknown): number {
 
 export function parseSummary(data: unknown): ProjectSummary {
   const d = (data ?? {}) as Record<string, unknown>
-  if (typeof d.id !== 'string' || !d.id) throw new Error('Ungültige Serverantwort (Projekt).')
+  if (typeof d.id !== 'string' || !d.id)
+    throw new Error(localizeError('Ungültige Serverantwort (Projekt).'))
   return {
     id: d.id,
     kind: d.kind === 'timeline' ? 'timeline' : 'classic',
@@ -81,7 +83,7 @@ async function failure(res: Response): Promise<Error> {
   if (res.status === 404 && (!body.error || body.error === 'Nicht gefunden.')) {
     return new Error(PROJECTS_UNSUPPORTED)
   }
-  return new Error(body.error || fallbackErrorMessage(res.status, retryAfterOf(res)))
+  return new Error(localizeError(body.error || fallbackErrorMessage(res.status, retryAfterOf(res))))
 }
 
 const url = (p: string) => `${API_BASE}/api/projects${p}`
@@ -165,7 +167,8 @@ export async function deleteProject(id: string): Promise<void> {
 
 /** SHA-256 (hex) einer Datei – Kennung der Zusatzdateien. */
 export async function sha256Hex(blob: Blob): Promise<string> {
-  if (!globalThis.crypto?.subtle) throw new Error('Prüfsumme nicht möglich (unsicherer Kontext).')
+  if (!globalThis.crypto?.subtle)
+    throw new Error(localizeError('Prüfsumme nicht möglich (unsicherer Kontext).'))
   const buf = await globalThis.crypto.subtle.digest('SHA-256', await blob.arrayBuffer())
   return Array.from(new Uint8Array(buf), (b) => b.toString(16).padStart(2, '0')).join('')
 }

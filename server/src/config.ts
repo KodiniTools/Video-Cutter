@@ -135,6 +135,26 @@ export const config = {
   /** Obergrenze für alle geteilten Videos zusammen. */
   maxSharesTotalBytes: num('MAX_SHARES_TOTAL_MB', 20 * 1024) * 1024 * 1024,
 
+  /**
+   * Eigener Bereich je Browser (Projekte, Galerie, Ton-Ordner, geteilte Videos):
+   * Pfad des Kennungs-Cookies. Auf dem Server der Unterordner der App
+   * (`/video-cutter`), damit das Cookie nicht an andere Werkzeuge geht.
+   */
+  ownerCookiePath: process.env.OWNER_COOKIE_PATH ?? '/',
+  /**
+   * Einmal-Code, mit dem ein Browser alle alten Einträge ohne Besitzer übernimmt
+   * (GET /api/owner/claim?code=…). Leer = Übernahme aus. Mindestens 16 Zeichen.
+   */
+  legacyClaimCode: process.env.LEGACY_CLAIM_CODE ?? '',
+
+  /**
+   * Bezahlte KI-Aufrufe (Claude, Bild, Video, Sprecher) pro Browser und Tag.
+   * Ein Bild zählt 1, ein Video 5. 0 = keine Grenze. Je IP-Adresse gilt das Dreifache.
+   */
+  aiDailyPerBrowser: num('AI_DAILY_PER_BROWSER', 40),
+  /** Bezahlte KI-Aufrufe aller Besucher zusammen pro Tag. 0 = keine Grenze. */
+  aiDailyTotal: num('AI_DAILY_TOTAL', 400),
+
   /** Erlaubte Origins für CORS. */
   allowedOrigins: list('ALLOWED_ORIGINS', [
     'https://kodinitools.com',

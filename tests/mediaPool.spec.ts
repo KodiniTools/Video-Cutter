@@ -538,7 +538,7 @@ describe('Medienliste (Komponente)', () => {
     pool.add([video('c.mp4')])
     uploads[1].resolve(media({ id: 'm3' }))
     await flushPromises()
-    expect(wrapper.text()).toContain('Backend ist veraltet')
+    expect(wrapper.text()).toContain('Bitte später erneut versuchen')
   })
   it('spielt das Vorschaubild beim Überfahren stumm und per Klick mit Ton ab', async () => {
     ensureDerived.mockResolvedValueOnce(status('ready', 'ready', 'running', 10))

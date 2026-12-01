@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 import { filmDuration, parseLoudness, type LoudnessMeasure } from '@/timeline/quality'
@@ -40,9 +41,9 @@ export async function measureLoudness(
     // Altes Backend: Route unbekannt -> generisches „Nicht gefunden.“ bzw. HTML.
     if (res.status === 404 && (!msg || msg === 'Nicht gefunden.'))
       throw new Error(QUALITY_UNSUPPORTED)
-    throw new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+    throw new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
   }
   const parsed = parseLoudness(data)
-  if (!parsed) throw new Error(fallbackErrorMessage(502, null))
+  if (!parsed) throw new Error(localizeError(fallbackErrorMessage(502, null)))
   return parsed
 }

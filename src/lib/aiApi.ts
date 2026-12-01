@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 import { parseMediaView, type MediaView } from './mediaApi'
@@ -125,7 +126,7 @@ export function parseTranslation(
   const d = isRecord(data) ? data : {}
   const list = Array.isArray(d.texts) ? d.texts : []
   if (list.length !== expected || !list.every((t) => typeof t === 'string')) {
-    throw new Error('Ungültiges Ergebnis der Übersetzung.')
+    throw new Error(localizeError('Ungültiges Ergebnis der Übersetzung.'))
   }
   return { texts: list as string[], missing: finite(d.missing) ? d.missing : 0 }
 }
@@ -289,7 +290,7 @@ export interface GeneratedImageRef {
 
 export function parseImagePrompt(data: unknown): string {
   const p = isRecord(data) && typeof data.prompt === 'string' ? data.prompt.trim() : ''
-  if (!p) throw new Error('Ungültiges Ergebnis (kein Prompt).')
+  if (!p) throw new Error(localizeError('Ungültiges Ergebnis (kein Prompt).'))
   return p
 }
 
@@ -308,7 +309,7 @@ export function parseGeneratedImages(data: unknown): {
     .filter(isRecord)
     .filter((i) => typeof i.id === 'string' && i.id !== '')
     .map((i) => ({ id: i.id as string, mime: typeof i.mime === 'string' ? i.mime : 'image/png' }))
-  if (images.length === 0) throw new Error('Ungültiges Ergebnis (keine Bilder).')
+  if (images.length === 0) throw new Error(localizeError('Ungültiges Ergebnis (keine Bilder).'))
   return {
     images,
     failed: finite(d.failed) ? d.failed : 0,
@@ -485,13 +486,13 @@ async function readError(res: Response): Promise<Error> {
   }
   // Altes Backend: Route unbekannt.
   if (res.status === 404 && (!msg || msg === 'Nicht gefunden.')) return new Error(AI_UNSUPPORTED)
-  return new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+  return new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
 }
 
 /** Einrichtungsstand der KI auf dem Server. */
 export async function fetchAiStatus(): Promise<AiStatus | null> {
   const res = await fetch(`${API_BASE}/api/health`)
-  if (!res.ok) throw new Error(fallbackErrorMessage(res.status, retryAfterOf(res)))
+  if (!res.ok) throw new Error(localizeError(fallbackErrorMessage(res.status, retryAfterOf(res))))
   return parseAiStatus(await res.json())
 }
 
@@ -540,7 +541,8 @@ export function runAiJob<T>(
         })
         if (!res.ok) throw await readError(res)
         const data = (await res.json()) as { jobId?: unknown }
-        if (typeof data.jobId !== 'string') throw new Error('Ungültige Serverantwort.')
+        if (typeof data.jobId !== 'string')
+          throw new Error(localizeError('Ungültige Serverantwort.'))
         jobId = data.jobId
         if (cancelled) {
           void cancelJob(jobId)
@@ -561,19 +563,27 @@ export function runAiJob<T>(
             try {
               resolve(parse(s.result))
             } catch (e) {
-              reject(e instanceof Error ? e : new Error('Ungültiges Ergebnis.'))
+              reject(e instanceof Error ? e : new Error(localizeError('Ungültiges Ergebnis.')))
             }
           } else if (s.state === 'error') {
             es.close()
-            reject(new Error(cancelled ? AI_CANCELLED : (s.error ?? 'KI-Auftrag fehlgeschlagen.')))
+            reject(
+              new Error(
+                cancelled ? AI_CANCELLED : localizeError(s.error ?? 'KI-Auftrag fehlgeschlagen.'),
+              ),
+            )
           }
         }
         es.onerror = () => {
           es.close()
-          reject(new Error(cancelled ? AI_CANCELLED : 'Verbindung zum Server unterbrochen.'))
+          reject(
+            new Error(
+              cancelled ? AI_CANCELLED : localizeError('Verbindung zum Server unterbrochen.'),
+            ),
+          )
         }
       } catch (e) {
-        reject(e instanceof Error ? e : new Error('KI-Auftrag fehlgeschlagen.'))
+        reject(e instanceof Error ? e : new Error(localizeError('KI-Auftrag fehlgeschlagen.')))
       }
     })()
   })
@@ -648,7 +658,7 @@ export async function fetchVoices(): Promise<Voice[]> {
 export function parseScript(data: unknown): string {
   const d = isRecord(data) ? data : {}
   if (typeof d.text !== 'string' || !d.text.trim())
-    throw new Error('Claude hat keinen Text geliefert.')
+    throw new Error(localizeError('Claude hat keinen Text geliefert.'))
   return d.text
 }
 

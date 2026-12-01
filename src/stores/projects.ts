@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import { useLibraryStore } from '@/stores/library'
@@ -168,7 +169,7 @@ export const useProjectStore = defineStore('projects', () => {
    * werden sie einmal neu hochgeladen.
    */
   async function save(name: string, asNew = false): Promise<ProjectSummary> {
-    if (busy.value) throw new Error('Bitte warten …')
+    if (busy.value) throw new Error(localizeError('Bitte warten …'))
     if (!library.items.length) throw new Error(PROJECT_EMPTY)
     if (library.items.some((it) => it.status !== 'ready' || !it.mediaId)) {
       throw new Error(PROJECT_UPLOADS_PENDING)
@@ -261,7 +262,7 @@ export const useProjectStore = defineStore('projects', () => {
 
   /** Öffnet ein Projekt und ersetzt die aktuelle Bearbeitung. */
   async function open(id: string): Promise<OpenResult> {
-    if (busy.value) throw new Error('Bitte warten …')
+    if (busy.value) throw new Error(localizeError('Bitte warten …'))
     busy.value = 'open'
     progress.value = { key: 'projects.progress.opening' }
     let missing = 0
@@ -372,7 +373,7 @@ export const useProjectStore = defineStore('projects', () => {
   }
 
   async function remove(id: string): Promise<void> {
-    if (busy.value) throw new Error('Bitte warten …')
+    if (busy.value) throw new Error(localizeError('Bitte warten …'))
     busy.value = 'delete'
     try {
       await deleteProject(id)

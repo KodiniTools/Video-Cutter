@@ -367,7 +367,9 @@ describe('QualityCheck im Export-Dialog', () => {
     api.error = new Error(QUALITY_UNSUPPORTED)
     const w = mount(QualityCheck, { props: { normalized: false }, global: { plugins: [i18n] } })
     await flushPromises()
-    expect(w.get('[data-testid="quality-audio"]').text()).toContain('veraltet')
+    expect(w.get('[data-testid="quality-audio"]').text()).toContain(
+      'kennt die Ton-Messung noch nicht',
+    )
     expect(w.findAll('li').map((li) => li.attributes('data-kind'))).toEqual(['textShort', 'gap'])
   })
 

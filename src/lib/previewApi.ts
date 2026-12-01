@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { parseMissingGraphics } from './graphicsApi'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
@@ -79,7 +80,7 @@ async function errorFrom(res: Response): Promise<Error> {
   // Altes Backend: Route unbekannt -> generisches „Nicht gefunden.“ bzw. HTML.
   if (res.status === 404 && (!msg || msg === 'Nicht gefunden.'))
     return new Error(PREVIEW_UNSUPPORTED)
-  return new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+  return new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
 }
 
 /**
@@ -121,7 +122,7 @@ export async function fetchPreviewSegment(
     if (res.status === 404) return null
     if (res.status !== 202) throw await errorFrom(res)
   }
-  throw new Error(fallbackErrorMessage(504, null))
+  throw new Error(localizeError(fallbackErrorMessage(504, null)))
 }
 
 export async function fetchPreviewStats(signal?: AbortSignal): Promise<PreviewStats> {

@@ -1,5 +1,6 @@
 import express, { Router, type Request, type Response, type NextFunction } from 'express'
 import { StorageFullError } from '../lib/media'
+import { ownerOf } from '../lib/owner'
 import {
   isAssetHash,
   MissingMediaError,
@@ -59,8 +60,8 @@ export const projectsRouter = Router()
 
 projectsRouter.get(
   '/projects',
-  handle(async (_req, res) => {
-    res.json({ projects: await projectStore.list() })
+  handle(async (req, res) => {
+    res.json({ projects: await projectStore.list(ownerOf(req)) })
   }),
 )
 
@@ -68,7 +69,7 @@ projectsRouter.post(
   '/projects',
   express.json({ limit: '20mb' }),
   handle(async (req, res) => {
-    const result = await projectStore.save(parseSaveInput(req.body))
+    const result = await projectStore.save(parseSaveInput(req.body), ownerOf(req))
     res.status(200).json(result)
   }),
 )
@@ -76,14 +77,14 @@ projectsRouter.post(
 projectsRouter.get(
   '/projects/:id',
   handle(async (req, res) => {
-    res.json(await projectStore.get(String(req.params.id)))
+    res.json(await projectStore.get(String(req.params.id), ownerOf(req)))
   }),
 )
 
 projectsRouter.post(
   '/projects/:id/open',
   handle(async (req, res) => {
-    res.json({ media: await projectStore.open(String(req.params.id)) })
+    res.json({ media: await projectStore.open(String(req.params.id), ownerOf(req)) })
   }),
 )
 
@@ -92,7 +93,7 @@ projectsRouter.post(
   express.json({ limit: '4kb' }),
   handle(async (req, res) => {
     const name = projectName((req.body as { name?: unknown } | undefined)?.name)
-    res.json({ project: await projectStore.rename(String(req.params.id), name) })
+    res.json({ project: await projectStore.rename(String(req.params.id), name, ownerOf(req)) })
   }),
 )
 
@@ -101,7 +102,7 @@ projectsRouter.post(
   handle(async (req, res) => {
     const hash = String(req.params.hash)
     if (!isAssetHash(hash)) throw new ProjectNotFoundError()
-    await projectStore.putAsset(String(req.params.id), hash, req)
+    await projectStore.putAsset(String(req.params.id), hash, req, ownerOf(req))
     res.status(204).end()
   }),
 )
@@ -111,7 +112,7 @@ projectsRouter.get(
   handle(async (req, res) => {
     const hash = String(req.params.hash)
     if (!isAssetHash(hash)) throw new ProjectNotFoundError()
-    const a = await projectStore.asset(String(req.params.id), hash)
+    const a = await projectStore.asset(String(req.params.id), hash, ownerOf(req))
     res.type(a.type)
     res.sendFile(a.path, { dotfiles: 'allow' })
   }),
@@ -120,7 +121,7 @@ projectsRouter.get(
 projectsRouter.delete(
   '/projects/:id',
   handle(async (req, res) => {
-    const ok = await projectStore.remove(String(req.params.id))
+    const ok = await projectStore.remove(String(req.params.id), ownerOf(req))
     res.status(ok ? 200 : 404).json({ deleted: ok })
   }),
 )

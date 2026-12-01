@@ -68,7 +68,7 @@ describe('Hilfsfunktionen KI-Sprecher', () => {
 
   it('Fehlermeldungen', () => {
     expect(elevenlabsHttpError(401, { detail: { status: 'invalid_api_key' } }).message).toMatch(
-      /ELEVENLABS_API_KEY/,
+      /nicht richtig eingerichtet/,
     )
     expect(
       elevenlabsHttpError(401, { detail: { status: 'quota_exceeded', message: 'x' } }).message,

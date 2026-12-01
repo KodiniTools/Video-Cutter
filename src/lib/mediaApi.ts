@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 
@@ -57,7 +58,8 @@ export function isAudioFile(file: Pick<File, 'type' | 'name'>): boolean {
 /** Prüft und normalisiert eine Server-Antwort. Wirft bei fehlender ID. */
 export function parseMediaView(data: unknown): MediaView {
   const d = (data ?? {}) as Record<string, unknown>
-  if (typeof d.id !== 'string' || !d.id) throw new Error('Ungültige Serverantwort (keine ID).')
+  if (typeof d.id !== 'string' || !d.id)
+    throw new Error(localizeError('Ungültige Serverantwort (keine ID).'))
   const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
   return {
     id: d.id,
@@ -82,7 +84,7 @@ function errorFrom(status: number, text: string, retryAfter?: string | null): Er
   }
   // Altes Backend: Route unbekannt -> generisches „Nicht gefunden." bzw. HTML.
   if (status === 404 && (!msg || msg === 'Nicht gefunden.')) return new Error(MEDIA_UNSUPPORTED)
-  return new Error(msg || fallbackErrorMessage(status, retryAfter))
+  return new Error(localizeError(msg || fallbackErrorMessage(status, retryAfter)))
 }
 
 /** Laufender Upload: Ergebnis-Promise + Abbruch. */
@@ -110,7 +112,7 @@ export function uploadMedia(file: File, onProgress?: (ratio: number) => void): M
         try {
           resolve(parseMediaView(JSON.parse(xhr.responseText)))
         } catch (err) {
-          reject(err instanceof Error ? err : new Error('Ungültige Serverantwort.'))
+          reject(err instanceof Error ? err : new Error(localizeError('Ungültige Serverantwort.')))
         }
       } else {
         const err = errorFrom(xhr.status, xhr.responseText, xhr.getResponseHeader?.('Retry-After'))
@@ -125,7 +127,7 @@ export function uploadMedia(file: File, onProgress?: (ratio: number) => void): M
         )
       }
     }
-    xhr.onerror = () => reject(new Error('Upload fehlgeschlagen (Netzwerkfehler).'))
+    xhr.onerror = () => reject(new Error(localizeError('Upload fehlgeschlagen (Netzwerkfehler).')))
     xhr.onabort = () => reject(new Error(UPLOAD_ABORTED))
     const form = new FormData()
     // Ohne Typ (manche Tondateien) würde der Server die Datei ablehnen.

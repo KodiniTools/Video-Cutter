@@ -1,8 +1,8 @@
 # Video-Cutter – VPS-Backend
 
-Optionales Backend für **serverseitigen** Videoschnitt mit nativem FFmpeg.
-Sinnvoll für große Dateien oder schnelle Encodes. Für den Normalfall reicht die
-Browser-Variante (FFmpeg.wasm) – das Backend ist ein Zusatz, kein Ersatz.
+Backend für den Videoschnitt mit nativem FFmpeg. Die gesamte Verarbeitung läuft
+hier auf dem Server; der Browser lädt hoch, zeigt an und lädt das Ergebnis
+herunter. Eine Browser-Variante (FFmpeg.wasm) gibt es nicht mehr.
 
 ## Ablauf (Job-basiert mit Fortschritt)
 

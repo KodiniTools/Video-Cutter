@@ -413,7 +413,9 @@ describe('BeatPanel', () => {
     await flushPromises()
     await wrapper.get('[data-testid="beat-detect"]').trigger('click')
     await flushPromises()
-    expect(wrapper.get('[data-testid="beat-error"]').text()).toContain('Backend')
+    expect(wrapper.get('[data-testid="beat-error"]').text()).toContain(
+      'kennt die Takt-Erkennung noch nicht',
+    )
   })
 
   it('kein Takt gefunden', async () => {

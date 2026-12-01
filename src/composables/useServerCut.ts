@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { ref } from 'vue'
 import type { TrimMode } from '@/lib/ffmpegCommand'
 import type { CutOperation, CropRect } from '@/stores/videoEditor'
@@ -115,10 +116,10 @@ export function parseJobStart(text: string): JobStartResponse {
   try {
     data = JSON.parse(text) as Raw
   } catch {
-    throw new Error('Ungültige Serverantwort.')
+    throw new Error(localizeError('Ungültige Serverantwort.'))
   }
   if (typeof data.jobId !== 'string' || !data.jobId) {
-    throw new Error('Ungültige Serverantwort (keine jobId).')
+    throw new Error(localizeError('Ungültige Serverantwort (keine jobId).'))
   }
   const append = typeof data.append === 'number' && data.append > 0 ? data.append : 0
   return {
@@ -204,7 +205,7 @@ function uploadForJob(
         try {
           resolve(parseJobStart(xhr.responseText))
         } catch (err) {
-          reject(err instanceof Error ? err : new Error('Ungültige Serverantwort.'))
+          reject(err instanceof Error ? err : new Error(localizeError('Ungültige Serverantwort.')))
         }
       } else {
         let msg = fallbackErrorMessage(xhr.status, xhr.getResponseHeader?.('Retry-After'))
@@ -214,13 +215,13 @@ function uploadForJob(
         } catch {
           /* Rohantwort ohne JSON – Standardmeldung behalten. */
         }
-        reject(new Error(msg))
+        reject(new Error(localizeError(msg)))
       }
     }
 
     xhr.onerror = () => {
       cleanup()
-      reject(new Error('Upload fehlgeschlagen (Netzwerkfehler).'))
+      reject(new Error(localizeError('Upload fehlgeschlagen (Netzwerkfehler).')))
     }
     // Abbruch wird zentral über cancel() abgewickelt (rejectActive).
     xhr.onabort = () => cleanup()
@@ -261,7 +262,7 @@ function waitForJob(jobId: string): Promise<string | undefined> {
         settled = true
         cleanup()
         source.close()
-        reject(new Error(data.error ?? 'Serverseitiger Schnitt fehlgeschlagen.'))
+        reject(new Error(localizeError(data.error ?? 'Serverseitiger Schnitt fehlgeschlagen.')))
       }
     }
 
@@ -270,7 +271,7 @@ function waitForJob(jobId: string): Promise<string | undefined> {
       settled = true
       cleanup()
       source.close()
-      reject(new Error('Verbindung zum Server unterbrochen.'))
+      reject(new Error(localizeError('Verbindung zum Server unterbrochen.')))
     }
   })
 }
@@ -470,7 +471,7 @@ async function startAndWait(req: JobRequest): Promise<{ jobId: string; mediaId?:
       form.append('appendMediaIds', JSON.stringify(ids))
     } else {
       for (const a of appends) {
-        if (!a.file) throw new Error('Angehängtes Video ohne Datei.')
+        if (!a.file) throw new Error(localizeError('Angehängtes Video ohne Datei.'))
         form.append('append', a.file)
       }
     }
@@ -622,7 +623,7 @@ async function cut(
       seams,
     })
     const download = await fetch(`${API_BASE}/api/cut/${jobId}/download`)
-    if (!download.ok) throw new Error(await readError(download))
+    if (!download.ok) throw new Error(localizeError(await readError(download)))
     currentJobId = null
     return await download.blob()
   })
@@ -723,7 +724,7 @@ async function previewMerge(req: MediaCutRequest): Promise<Blob> {
       mute: req.mute,
     })
     const download = await fetch(`${API_BASE}/api/cut/${jobId}/download`)
-    if (!download.ok) throw new Error(await readError(download))
+    if (!download.ok) throw new Error(localizeError(await readError(download)))
     currentJobId = null
     return await download.blob()
   })
@@ -747,7 +748,7 @@ async function mutedCopy(mediaId: string, duration: number): Promise<Blob> {
       mute: true,
     })
     const download = await fetch(`${API_BASE}/api/cut/${jobId}/download`)
-    if (!download.ok) throw new Error(await readError(download))
+    if (!download.ok) throw new Error(localizeError(await readError(download)))
     currentJobId = null
     return await download.blob()
   })
@@ -831,10 +832,10 @@ export async function startTextJob(
   if (!res.ok) {
     const msg = typeof data.error === 'string' ? data.error : ''
     if (res.status === 404 && (!msg || msg === 'Nicht gefunden.')) throw new Error(TEXT_UNSUPPORTED)
-    throw new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+    throw new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
   }
   if (typeof data.jobId !== 'string' || !data.jobId) {
-    throw new Error('Ungültige Serverantwort (keine jobId).')
+    throw new Error(localizeError('Ungültige Serverantwort (keine jobId).'))
   }
   if (data.text !== true) {
     await fetch(`${API_BASE}/api/cut/${data.jobId}`, { method: 'DELETE' }).catch(() => {})

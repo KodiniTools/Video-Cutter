@@ -156,7 +156,7 @@ describe('LibraryRow – Aktionen und Status', () => {
     expect(up.text()).toContain('42 %')
 
     const err = mountRow(clip({ status: 'error', error: MEDIA_UNSUPPORTED, mediaId: null }))
-    expect(err.find('.status.error').text()).toContain('Backend ist veraltet')
+    expect(err.find('.status.error').text()).toContain('kann noch keine Videos speichern')
     await err.find('button.retry').trigger('click')
     expect(err.emitted('retry')).toHaveLength(1)
   })

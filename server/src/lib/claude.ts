@@ -158,7 +158,7 @@ const CUT_SCHEMA = {
 function friendlyError(err: unknown): Error {
   if (err instanceof Anthropic.APIUserAbortError) return new Error('Abgebrochen.')
   if (err instanceof Anthropic.AuthenticationError) {
-    return new Error('Claude-API-Key ungültig (ANTHROPIC_API_KEY in der Server-.env prüfen).')
+    return new Error('Diese KI-Funktion ist auf dem Server nicht richtig eingerichtet.')
   }
   if (err instanceof Anthropic.PermissionDeniedError) {
     return new Error('Der Claude-API-Key hat keinen Zugriff auf dieses Modell.')

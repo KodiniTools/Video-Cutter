@@ -17,6 +17,7 @@ import { pipeline } from 'node:stream/promises'
 import { config } from '../config'
 import { isMediaId, mediaStore, mediaView, type MediaStore, type MediaView } from './media'
 import type { MediaInfo } from './probe'
+import { ownedBy } from './owner'
 import { ValidationError } from './validate'
 
 /**
@@ -59,6 +60,8 @@ interface ProjectFile {
   state: unknown
   media: Record<string, ProjectMedia>
   assets: Record<string, ProjectAsset>
+  /** Kennung des Browsers, der das Projekt angelegt hat (fehlt bei alten Projekten). */
+  owner?: string
 }
 
 export type ProjectKind = 'classic' | 'timeline'
@@ -243,14 +246,18 @@ export class ProjectStore {
     }
   }
 
-  private async read(id: string): Promise<ProjectFile> {
+  /** Liest ein Projekt; mit `owner` nur, wenn es ihm gehört (sonst wie „nicht gefunden“). */
+  private async read(id: string, owner?: string): Promise<ProjectFile> {
     if (!isProjectId(id)) throw new ProjectNotFoundError()
+    let p: ProjectFile
     try {
       const raw = await readFile(path.join(this.projectDir(id), 'project.json'), 'utf8')
-      return JSON.parse(raw) as ProjectFile
+      p = JSON.parse(raw) as ProjectFile
     } catch {
       throw new ProjectNotFoundError()
     }
+    if (!ownedBy(p, owner)) throw new ProjectNotFoundError()
+    return p
   }
 
   /** Atomar schreiben (Absturz mitten im Schreiben lässt den alten Stand stehen). */
@@ -261,7 +268,8 @@ export class ProjectStore {
     await rename(tmp, file)
   }
 
-  async list(): Promise<ProjectSummary[]> {
+  /** Neueste zuerst; mit `owner` nur dessen Projekte. */
+  async list(owner?: string): Promise<ProjectSummary[]> {
     let ids: string[] = []
     try {
       ids = (await readdir(this.dir)).filter(isProjectId)
@@ -271,9 +279,9 @@ export class ProjectStore {
     const out: ProjectSummary[] = []
     for (const id of ids) {
       try {
-        out.push(summary(await this.read(id)))
+        out.push(summary(await this.read(id, owner)))
       } catch {
-        // Unvollständiger Ordner (z. B. Absturz beim Anlegen) -> überspringen.
+        // Unvollständiger Ordner (z. B. Absturz beim Anlegen) oder fremdes Projekt -> überspringen.
       }
     }
     return out.sort((a, b) => b.updatedAt - a.updatedAt)
@@ -285,8 +293,28 @@ export class ProjectStore {
     return sum
   }
 
-  async get(id: string): Promise<{ project: ProjectSummary; state: unknown }> {
-    const p = await this.read(id)
+  /** Alte Projekte ohne Besitzer übernehmen; liefert die Anzahl. */
+  async adoptUnowned(owner: string): Promise<number> {
+    let ids: string[] = []
+    try {
+      ids = (await readdir(this.dir)).filter(isProjectId)
+    } catch {
+      return 0
+    }
+    let n = 0
+    for (const id of ids) {
+      await this.withLock(id, async () => {
+        const p = await this.read(id).catch(() => null)
+        if (!p || p.owner) return
+        await this.write({ ...p, owner })
+        n++
+      })
+    }
+    return n
+  }
+
+  async get(id: string, owner?: string): Promise<{ project: ProjectSummary; state: unknown }> {
+    const p = await this.read(id, owner)
     return { project: summary(p), state: p.state }
   }
 
@@ -295,12 +323,12 @@ export class ProjectStore {
    * das Projekt sie noch nicht hat. Wirft MissingMediaError, wenn ein Video
    * weder im Projekt noch in der Bibliothek liegt.
    */
-  async save(input: SaveInput): Promise<SaveResult> {
+  async save(input: SaveInput, owner?: string): Promise<SaveResult> {
     const id = input.id ?? randomUUID()
     return this.withLock(id, async () => {
       const now = Date.now()
       let old: ProjectFile | null = null
-      if (input.id) old = await this.read(input.id) // 404, falls gelöscht
+      if (input.id) old = await this.read(input.id, owner) // 404, falls gelöscht oder fremd
       const dir = this.projectDir(id)
       await mkdir(path.join(dir, 'media'), { recursive: true })
       await mkdir(path.join(dir, 'assets'), { recursive: true })
@@ -364,6 +392,7 @@ export class ProjectStore {
         state: input.state,
         media,
         assets,
+        ...((old?.owner ?? owner) ? { owner: old?.owner ?? owner } : {}),
       }
       await this.write(next)
 
@@ -387,8 +416,8 @@ export class ProjectStore {
    * Nimmt eine Zusatzdatei entgegen (Stream). Die Prüfsumme muss stimmen und
    * die Datei im Projekt angemeldet sein.
    */
-  async putAsset(id: string, hash: string, body: Readable): Promise<void> {
-    const p = await this.read(id)
+  async putAsset(id: string, hash: string, body: Readable, owner?: string): Promise<void> {
+    const p = await this.read(id, owner)
     const meta = p.assets[hash]
     if (!meta) throw new ValidationError('Datei gehört nicht zum Projekt.')
     const dest = path.join(this.projectDir(id), 'assets', hash)
@@ -419,8 +448,12 @@ export class ProjectStore {
   }
 
   /** Pfad und Typ einer Zusatzdatei. */
-  async asset(id: string, hash: string): Promise<{ path: string; type: string; name: string }> {
-    const p = await this.read(id)
+  async asset(
+    id: string,
+    hash: string,
+    owner?: string,
+  ): Promise<{ path: string; type: string; name: string }> {
+    const p = await this.read(id, owner)
     const meta = p.assets[hash]
     const file = path.join(this.projectDir(id), 'assets', hash)
     if (!meta || !(await exists(file))) throw new ProjectNotFoundError()
@@ -431,9 +464,9 @@ export class ProjectStore {
    * Meldet die Videos des Projekts wieder in der Bibliothek an (Hardlink in
    * das Arbeitsverzeichnis). Liefert je Token das Bibliotheks-Video.
    */
-  async open(id: string): Promise<Record<string, MediaView>> {
+  async open(id: string, owner?: string): Promise<Record<string, MediaView>> {
     return this.withLock(id, async () => {
-      const p = await this.read(id)
+      const p = await this.read(id, owner)
       const out: Record<string, MediaView> = {}
       const added: string[] = []
       try {
@@ -470,19 +503,19 @@ export class ProjectStore {
    * Nur den Namen ändern. Stand, Dateien und „zuletzt gespeichert“ bleiben,
    * damit die Reihenfolge der Liste gleich bleibt.
    */
-  async rename(id: string, name: string): Promise<ProjectSummary> {
+  async rename(id: string, name: string, owner?: string): Promise<ProjectSummary> {
     if (!isProjectId(id)) throw new ProjectNotFoundError()
     return this.withLock(id, async () => {
-      const p = await this.read(id)
+      const p = await this.read(id, owner)
       if (p.name !== name) await this.write({ ...p, name })
       return summary({ ...p, name })
     })
   }
 
-  async remove(id: string): Promise<boolean> {
+  async remove(id: string, owner?: string): Promise<boolean> {
     if (!isProjectId(id)) return false
     return this.withLock(id, async () => {
-      if (!(await exists(path.join(this.projectDir(id), 'project.json')))) return false
+      if (!(await this.read(id, owner).catch(() => null))) return false
       await rm(this.projectDir(id), { recursive: true, force: true })
       return true
     })

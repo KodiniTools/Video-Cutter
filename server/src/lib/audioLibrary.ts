@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { config } from '../config'
+import { isOwnerId, ownedBy } from './owner'
 import { atempoFilters } from './args'
 import { clipFadeFilters, envelopeFilter } from './render/compile'
 import { MICROS_PER_SECOND, type DocAudioClip, type RenderDoc } from './render/doc'
@@ -25,6 +26,8 @@ export interface AudioFile {
   size: number
   /** Länge in Sekunden. */
   duration: number
+  /** Kennung des Browsers, der die Datei angelegt hat (fehlt bei alten Einträgen). */
+  owner?: string
 }
 
 export class AudioLibraryFullError extends Error {}
@@ -70,6 +73,7 @@ export function parseAudioMeta(raw: unknown): AudioFile | null {
     createdAt: n(raw.createdAt),
     size: n(raw.size),
     duration: n(raw.duration),
+    ...(isOwnerId(raw.owner) ? { owner: raw.owner } : {}),
   }
 }
 
@@ -116,20 +120,43 @@ export class AudioLibrary {
     return this.maxTotalBytes
   }
 
-  /** Neueste zuerst. */
-  list(): AudioFile[] {
-    return [...this.items.values()].sort((a, b) => b.createdAt - a.createdAt)
+  /** Neueste zuerst; mit `owner` nur dessen Dateien. */
+  list(owner?: string): AudioFile[] {
+    return [...this.items.values()]
+      .filter((f) => ownedBy(f, owner))
+      .sort((a, b) => b.createdAt - a.createdAt)
   }
 
-  get(id: string): AudioFile | undefined {
-    return this.items.get(id)
+  get(id: string, owner?: string): AudioFile | undefined {
+    const f = this.items.get(id)
+    return f && ownedBy(f, owner) ? f : undefined
+  }
+
+  /** Belegter Speicher eines Besitzers. */
+  bytesOf(owner?: string): number {
+    let n = 0
+    for (const i of this.items.values()) if (ownedBy(i, owner)) n += i.size
+    return n
+  }
+
+  /** Alte Einträge ohne Besitzer übernehmen; liefert die Anzahl. */
+  async adoptUnowned(owner: string): Promise<number> {
+    await this.init()
+    let n = 0
+    for (const f of this.items.values()) {
+      if (f.owner) continue
+      f.owner = owner
+      await writeFile(path.join(this.dir, `${f.id}.json`), JSON.stringify(f))
+      n++
+    }
+    return n
   }
 
   /**
    * Übernimmt eine fertige MP3 (wird kopiert, das Original bleibt beim
    * Aufrufer). Wirft AudioLibraryFullError, wenn das Limit erreicht ist.
    */
-  async add(src: string, name: string, duration: number): Promise<AudioFile> {
+  async add(src: string, name: string, duration: number, owner?: string): Promise<AudioFile> {
     await this.init()
     const { size } = await stat(src)
     if (this.totalBytes + size > this.maxTotalBytes) {
@@ -143,6 +170,7 @@ export class AudioLibrary {
       createdAt: Date.now(),
       size,
       duration: Math.max(0, duration),
+      ...(owner ? { owner } : {}),
     }
     await copyFile(src, this.filePath(file.id))
     // Metadaten zuletzt: Ein Eintrag gilt erst mit JSON als vorhanden.
@@ -151,9 +179,11 @@ export class AudioLibrary {
     return file
   }
 
-  async remove(id: string): Promise<boolean> {
+  async remove(id: string, owner?: string): Promise<boolean> {
     await this.init()
-    if (!this.items.delete(id)) return false
+    const f = this.items.get(id)
+    if (!f || !ownedBy(f, owner)) return false
+    this.items.delete(id)
     await Promise.all(
       [this.filePath(id), path.join(this.dir, `${id}.json`)].map((f) => rm(f, { force: true })),
     )

@@ -147,14 +147,14 @@ export function geminiHttpError(
   const err = isRecord(body) && isRecord(body.error) ? body.error : {}
   const msg = typeof err.message === 'string' ? err.message : ''
   if (status === 400 && /api key/i.test(msg)) {
-    return new Error('Gemini-API-Key ungültig (GEMINI_API_KEY in der Server-.env prüfen).')
+    return new Error('Die Bilderzeugung ist auf dem Server nicht richtig eingerichtet.')
   }
   if (status === 401 || status === 403) {
     return new Error('Der Gemini-API-Key hat keinen Zugriff auf das Bildmodell.')
   }
   if (status === 404) {
     return new Error(
-      `Gemini-Bildmodell „${model}“ nicht gefunden (anderes Modell wählen bzw. GEMINI_IMAGE_MODEL prüfen).`,
+      `Gemini-Bildmodell „${model}“ nicht gefunden. Bitte ein anderes Modell wählen.`,
     )
   }
   if (status === 429) {

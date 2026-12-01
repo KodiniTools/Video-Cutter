@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { parseAudioFadeSettings, type AudioFadeSettings } from './audioFade'
 import { normalizeSpeedStep } from './clipSpeed'
 import {
@@ -165,7 +166,8 @@ function parseFileRef(v: unknown): ProjectFileRef | null {
  * Standardwerte). Wirft nur, wenn es gar kein Projektstand ist.
  */
 export function parseProjectState(raw: unknown): ProjectState {
-  if (!isObj(raw) || !Array.isArray(raw.items)) throw new Error('Ungültiger Projektstand.')
+  if (!isObj(raw) || !Array.isArray(raw.items))
+    throw new Error(localizeError('Ungültiger Projektstand.'))
   const items: ProjectItemState[] = raw.items.filter(isObj).map((it) => ({
     media: str(it.media),
     name: str(it.name, 'video'),

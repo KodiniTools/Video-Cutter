@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 
@@ -45,7 +46,7 @@ export async function fetchBeats(mediaId: string, signal?: AbortSignal): Promise
     // Altes Backend: Route unbekannt -> generisches „Nicht gefunden.“ bzw. HTML.
     if (res.status === 404 && (!msg || msg === 'Nicht gefunden.'))
       throw new Error(BEATS_UNSUPPORTED)
-    throw new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+    throw new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
   }
   return parseBeatAnalysis(await res.json())
 }

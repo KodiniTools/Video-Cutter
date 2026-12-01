@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { MissingGraphicsError, parseMissingGraphics } from './graphicsApi'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
@@ -71,11 +72,11 @@ export async function startRenderJob(
       throw new Error(RENDER_UNSUPPORTED)
     const missing = parseMissingGraphics(data.missingGraphics)
     if (res.status === 409 && missing.length > 0)
-      throw new MissingGraphicsError(missing, msg || fallbackErrorMessage(409, null))
-    throw new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+      throw new MissingGraphicsError(missing, localizeError(msg || fallbackErrorMessage(409, null)))
+    throw new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
   }
   if (typeof data.jobId !== 'string' || !data.jobId)
-    throw new Error(fallbackErrorMessage(502, null))
+    throw new Error(localizeError(fallbackErrorMessage(502, null)))
   return { jobId: data.jobId, lossless: data.lossless === true }
 }
 
@@ -104,12 +105,16 @@ export function watchRender(jobId: string, onProgress: (percent: number) => void
         resolve()
       } else if (data.state === 'error') {
         source.close()
-        reject(new Error(typeof data.error === 'string' ? data.error : 'Export fehlgeschlagen.'))
+        reject(
+          new Error(
+            localizeError(typeof data.error === 'string' ? data.error : 'Export fehlgeschlagen.'),
+          ),
+        )
       }
     }
     source.onerror = () => {
       source.close()
-      reject(new Error('Verbindung zum Server unterbrochen.'))
+      reject(new Error(localizeError('Verbindung zum Server unterbrochen.')))
     }
   })
   return { done, stop: () => source.close() }

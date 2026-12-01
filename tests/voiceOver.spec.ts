@@ -73,7 +73,7 @@ describe('VoiceOverForm', () => {
     api.status = { ...api.status, voice: false }
     const w = mount(VoiceOverForm, { global: { plugins: [i18n] } })
     await flushPromises()
-    expect(w.find('[data-testid=voice-over-no-key]').text()).toContain('ELEVENLABS_API_KEY')
+    expect(w.find('[data-testid=voice-over-no-key]').text()).toContain('noch nicht eingerichtet')
     expect(w.find('[data-testid=voice-over-speak]').exists()).toBe(false)
     expect(w.find('[data-testid=voice-over-write-run]').exists()).toBe(true)
   })
