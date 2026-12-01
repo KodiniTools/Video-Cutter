@@ -101,6 +101,13 @@ der Timeline (Bereich, Tempo, Lautstärke, Kurve, Blende) eine MP3 und legt sie 
 `POST /api/audio-library/:id/media` (zurück in die Medienliste), `DELETE /api/audio-library/:id`.
 Feature `audioLibrary`.
 
+**Standbild-Ordner (PNG):** `POST /api/snapshots { doc, at, name? }` rendert das Bild der Timeline
+am Zeitpunkt `at` (µs) in voller Projektgröße aus den Originalen (mit Texten und Grafiken, wie der
+Export) als PNG und legt es dauerhaft in `SNAPSHOTS_DIR` ab (Standard `~/.video-cutter/snapshots`,
+Limit `MAX_SNAPSHOTS_TOTAL_MB`, 5 GB). `GET /api/snapshots`, `GET /api/snapshots/:id/file[?download=1]`,
+`POST /api/snapshots/:id/media` (als Bild in die Medienliste), `DELETE /api/snapshots/:id`.
+Feature `snapshots`.
+
 **Geteilte Videos:** `POST /api/shares { jobId }` übernimmt das fertige, noch nicht abgeholte
 Ergebnis eines Exports dauerhaft nach `SHARES_DIR` (Standard `~/.video-cutter/shares`, Limit
 `MAX_SHARES_TOTAL_MB`, 20 GB) und vergibt einen geheimen Schlüssel. `GET /api/shares`,

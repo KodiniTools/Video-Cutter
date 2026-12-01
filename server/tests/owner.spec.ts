@@ -13,6 +13,7 @@ const base = vi.hoisted(() => {
   process.env.GALLERY_DIR = `${dir}/gallery`
   process.env.AUDIO_LIBRARY_DIR = `${dir}/audio`
   process.env.SHARES_DIR = `${dir}/shares`
+  process.env.SNAPSHOTS_DIR = `${dir}/snapshots`
   process.env.TMP_DIR = `${dir}/tmp`
   process.env.LEGACY_CLAIM_CODE = 'ein-langer-geheimer-code'
   return dir
@@ -194,14 +195,20 @@ describe('Eigener Bereich: Routen', () => {
     expect((await fetch(`${url}/owner/claim?code=falsch`, as(B))).status).toBe(404)
     expect((await fetch(`${url}/owner/claim`, as(B))).status).toBe(404)
     const res = await fetch(`${url}/owner/claim?code=ein-langer-geheimer-code`, as(B))
-    expect(await res.json()).toEqual({ projects: 1, gallery: 0, audio: 0, shares: 1 })
+    expect(await res.json()).toEqual({ projects: 1, gallery: 0, audio: 0, shares: 1, snapshots: 0 })
     expect((await get('/shares', B)).shares.map((s: { id: string }) => s.id)).toEqual([legacyShare])
     expect((await get('/projects', B)).projects.map((p: { name: string }) => p.name)).toEqual([
       'Alt',
     ])
     // Zweiter Aufruf übernimmt nichts mehr; A behält seine Einträge.
     const again = await fetch(`${url}/owner/claim?code=ein-langer-geheimer-code`, as(A))
-    expect(await again.json()).toEqual({ projects: 0, gallery: 0, audio: 0, shares: 0 })
+    expect(await again.json()).toEqual({
+      projects: 0,
+      gallery: 0,
+      audio: 0,
+      shares: 0,
+      snapshots: 0,
+    })
     expect((await get('/shares', A)).shares).toHaveLength(1)
   })
 })

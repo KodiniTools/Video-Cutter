@@ -13,6 +13,8 @@ import {
 import { GRAPHICS_UNSUPPORTED } from '@/lib/graphicsApi'
 import { formatTimeMs } from '@/lib/timeFormat'
 import { PreviewEngine, previewSupported } from '@/preview/player'
+import { SNAPSHOTS_UNSUPPORTED } from '@/lib/snapshotsApi'
+import { useSnapshotsStore } from '@/stores/snapshots'
 import { useTimelineStore } from '@/stores/timeline'
 import { useTimelineAiStore } from '@/stores/timelineAi'
 import { skipTarget } from '@/timeline/cutSuggestions'
@@ -99,6 +101,33 @@ function jumpTo(where: 'start' | 'end'): void {
   if (where === 'end') store.playing = false
   store.seek(where === 'start' ? 0 : store.duration)
 }
+// --- Standbild: Bild am Abspielkopf in voller Größe auf dem Server speichern ---
+
+const snapshots = useSnapshotsStore()
+/** Rückmeldung neben dem Knopf: gespeichert bzw. Fehlermeldung. */
+const snapshotNote = ref<{ ok: boolean; text: string } | null>(null)
+let snapshotNoteTimer: ReturnType<typeof setTimeout> | undefined
+
+async function takeSnapshot(): Promise<void> {
+  if (empty.value || snapshots.capturing) return
+  clearTimeout(snapshotNoteTimer)
+  snapshotNote.value = null
+  try {
+    const snap = await snapshots.capture(store.doc, store.playhead)
+    snapshotNote.value = { ok: true, text: t('timelinePreview.snapshotSaved', { name: snap.name }) }
+    snapshotNoteTimer = setTimeout(() => (snapshotNote.value = null), 4000)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : ''
+    snapshotNote.value = {
+      ok: false,
+      text:
+        msg === SNAPSHOTS_UNSUPPORTED
+          ? t('timeline.snapshots.outdated')
+          : msg || t('timelinePreview.snapshotFailed'),
+    }
+  }
+}
+
 const frameSec = computed(() => 1 / store.doc.settings.fps)
 const aspect = computed(() => `${store.doc.settings.width} / ${store.doc.settings.height}`)
 /** Seitenverhältnis als Zahl: Die Bildfläche ist genau so breit, wie ihre Höhe erlaubt. */
@@ -405,6 +434,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   clearTimeout(planTimer)
+  clearTimeout(snapshotNoteTimer)
   planCtrl?.abort()
   stopLoop()
   store.playing = false
@@ -542,6 +572,18 @@ onBeforeUnmount(() => {
       >
         {{ t('timelinePreview.full') }}
       </button>
+      <button
+        type="button"
+        class="grid-toggle"
+        data-testid="preview-snapshot"
+        :disabled="empty || snapshots.capturing"
+        :title="t('timelinePreview.snapshotTitle')"
+        @click="takeSnapshot"
+      >
+        {{
+          snapshots.capturing ? t('timelinePreview.snapshotBusy') : t('timelinePreview.snapshot')
+        }}
+      </button>
       <label class="volume" :title="t('timelinePreview.volumeTitle')">
         <span class="volume-label" aria-hidden="true">{{ volumePercent === 0 ? '🔇' : '🔊' }}</span>
         <RangeSpinner
@@ -556,6 +598,15 @@ onBeforeUnmount(() => {
           @change="commitVolume"
         />
       </label>
+      <span
+        v-if="snapshotNote"
+        class="snapshot-note"
+        :class="{ warn: !snapshotNote.ok }"
+        :role="snapshotNote.ok ? 'status' : 'alert'"
+        data-testid="preview-snapshot-note"
+      >
+        {{ snapshotNote.text }}
+      </span>
       <span v-if="fullUnsupported" class="full-note" role="status" data-testid="preview-full-note">
         {{ t('timelinePreview.fullUnsupported') }}
       </span>
@@ -654,8 +705,19 @@ onBeforeUnmount(() => {
   background: var(--ds-accent);
   color: var(--ds-on-accent);
 }
-.grid-toggle:hover:not(.active) {
+.grid-toggle:hover:not(.active):not(:disabled) {
   border-color: var(--ds-accent);
+}
+.grid-toggle:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.snapshot-note {
+  font-size: var(--ds-text-xs, 0.75rem);
+  color: var(--ds-success);
+}
+.snapshot-note.warn {
+  color: var(--ds-danger, #c0392b);
 }
 .grid-toggle:focus-visible {
   outline: none;

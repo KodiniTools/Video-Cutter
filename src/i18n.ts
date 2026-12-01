@@ -914,6 +914,25 @@ const messages = {
           failed: 'Die Aufnahme ist fehlgeschlagen.',
         },
       },
+      snapshots: {
+        title: 'Standbilder (PNG)',
+        refresh: 'Neu laden',
+        empty:
+          'Noch keine Standbilder. Abspielkopf an die gewünschte Stelle setzen und unter der Vorschau „📷 Standbild“ wählen.',
+        zoom: 'Groß ansehen',
+        download: 'Herunterladen',
+        delete: 'Vom Server löschen',
+        confirmDelete: 'Nochmal klicken zum Löschen',
+        toTimeline: '+ Timeline',
+        toTimelineTitle: 'Als Bild in die Medienliste holen und am Abspielkopf einfügen',
+        added: '„{name}“ liegt am Abspielkopf und in der Medienliste.',
+        addedPoolOnly: '„{name}“ liegt in der Medienliste (am Abspielkopf war kein Platz).',
+        usage: '{used} von {max} belegt',
+        hint: 'Die Standbilder zeigen das Bild der Ausgabedatei (volle Größe, mit Texten und Grafiken) und bleiben dauerhaft auf dem Server, bis Sie sie löschen. Der Ordner gehört zu diesem Browser.',
+        failed: 'Der Standbild-Ordner ist gerade nicht erreichbar.',
+        outdated:
+          'Der Server kennt den Standbild-Ordner noch nicht. Bitte später erneut versuchen.',
+      },
       audioFolder: {
         title: 'Ton-Ordner (MP3)',
         refresh: 'Neu laden',
@@ -1341,6 +1360,12 @@ const messages = {
       fullTitle:
         'Vorschau in der Größe der Ausgabedatei aus den Originalvideos rendern (Bildgüte wie Export „Hoch“). Das Rendern dauert deutlich länger; ausgeschaltet läuft die schnelle Vorschau mit höchstens 540 px Höhe.',
       fullUnsupported: 'Volle Auflösung ist auf dem Server nicht verfügbar.',
+      snapshot: '📷 Standbild',
+      snapshotBusy: '📷 Wird gespeichert …',
+      snapshotTitle:
+        'Bild am Abspielkopf in voller Größe (wie in der Ausgabedatei, mit Texten und Grafiken) als PNG im Standbild-Ordner auf dem Server speichern',
+      snapshotSaved: '✓ „{name}“ gespeichert',
+      snapshotFailed: 'Das Standbild konnte nicht gespeichert werden.',
       nudge: {
         label: 'Abspielkopf genau verschieben',
         backTitle: 'Abspielkopf {ms} ms zurück (nur bei pausierter Wiedergabe)',
@@ -2428,6 +2453,24 @@ const messages = {
           failed: 'The recording failed.',
         },
       },
+      snapshots: {
+        title: 'Snapshots (PNG)',
+        refresh: 'Reload',
+        empty:
+          'No snapshots yet. Move the playhead to the desired spot and choose “📷 Snapshot” below the preview.',
+        zoom: 'View large',
+        download: 'Download',
+        delete: 'Delete from server',
+        confirmDelete: 'Click again to delete',
+        toTimeline: '+ Timeline',
+        toTimelineTitle: 'Add as an image to the media list and insert at the playhead',
+        added: '“{name}” is at the playhead and in the media list.',
+        addedPoolOnly: '“{name}” is in the media list (no room at the playhead).',
+        usage: '{used} of {max} used',
+        hint: 'Snapshots show the frame of the output file (full size, with texts and graphics) and stay on the server permanently until you delete them. The folder belongs to this browser.',
+        failed: 'The snapshot folder is not reachable right now.',
+        outdated: 'The server does not know the snapshot folder yet. Please try again later.',
+      },
       audioFolder: {
         title: 'Audio folder (MP3)',
         refresh: 'Reload',
@@ -2846,6 +2889,12 @@ const messages = {
       fullTitle:
         'Render the preview at the size of the exported file from the original videos (picture quality like export “High”). Rendering takes noticeably longer; switched off, the fast preview with at most 540 px height is used.',
       fullUnsupported: 'Full resolution is not available on the server.',
+      snapshot: '📷 Snapshot',
+      snapshotBusy: '📷 Saving …',
+      snapshotTitle:
+        'Save the frame at the playhead in full size (as in the output file, with texts and graphics) as a PNG in the snapshot folder on the server',
+      snapshotSaved: '✓ “{name}” saved',
+      snapshotFailed: 'The snapshot could not be saved.',
       nudge: {
         label: 'Move the playhead precisely',
         backTitle: 'Move the playhead back {ms} ms (only while paused)',

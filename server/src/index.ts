@@ -14,6 +14,8 @@ import { renderRouter } from './routes/render'
 import { qualityRouter } from './routes/quality'
 import { audioLibraryRouter } from './routes/audioLibrary'
 import { audioLibrary } from './lib/audioLibrary'
+import { snapshotsRouter } from './routes/snapshots'
+import { snapshotLibrary } from './lib/snapshots'
 import { sharesRouter } from './routes/shares'
 import { shareStore } from './lib/shares'
 import { previewStore } from './lib/render/preview'
@@ -48,6 +50,10 @@ async function bootstrap(): Promise<void> {
   await audioLibrary.init()
   console.log(
     `Ton-Ordner (MP3): ${audioLibrary.list().length} Dateien in ${config.audioLibraryDir}`,
+  )
+  await snapshotLibrary.init()
+  console.log(
+    `Standbild-Ordner (PNG): ${snapshotLibrary.list().length} Bilder in ${config.snapshotsDir}`,
   )
   await shareStore.init()
   console.log(`Geteilte Videos: ${shareStore.list().length} in ${config.sharesDir}`)
@@ -112,6 +118,7 @@ async function bootstrap(): Promise<void> {
   app.use('/api', renderRouter)
   app.use('/api', qualityRouter)
   app.use('/api', audioLibraryRouter)
+  app.use('/api', snapshotsRouter)
   app.use('/api', sharesRouter)
 
   // 404
