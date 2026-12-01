@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { fetchPreviewSegment, type PreviewPlan } from '@/lib/previewApi'
 import { farIndices, nextToLoad, segmentIndexAt, staleIndices } from './schedule'
 
@@ -12,8 +13,32 @@ const KEEP_AHEAD = 15
 
 const US = 1_000_000
 
+type MediaSourceCtor = typeof MediaSource
+
+/**
+ * Passende Media-Source-Klasse des Browsers. Das iPhone kennt kein
+ * `MediaSource`, seit iOS 17.1 aber `ManagedMediaSource` mit derselben
+ * Schnittstelle. `null`: Der Browser kann die Vorschau nicht abspielen.
+ */
+export function previewSourceCtor(): { ctor: MediaSourceCtor; managed: boolean } | null {
+  const scope = globalThis as {
+    MediaSource?: MediaSourceCtor
+    ManagedMediaSource?: MediaSourceCtor
+  }
+  const supports = (c: MediaSourceCtor | undefined): c is MediaSourceCtor => {
+    try {
+      return typeof c === 'function' && c.isTypeSupported(PREVIEW_MIME)
+    } catch {
+      return false
+    }
+  }
+  if (supports(scope.MediaSource)) return { ctor: scope.MediaSource, managed: false }
+  if (supports(scope.ManagedMediaSource)) return { ctor: scope.ManagedMediaSource, managed: true }
+  return null
+}
+
 export function previewSupported(): boolean {
-  return typeof MediaSource !== 'undefined' && MediaSource.isTypeSupported(PREVIEW_MIME)
+  return previewSourceCtor() !== null
 }
 
 export interface PreviewEngineEvents {
@@ -42,7 +67,7 @@ const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortEr
  * sich geändert hat. Alle Pufferzugriffe laufen nacheinander in `sync`.
  */
 export class PreviewEngine {
-  private readonly source = new MediaSource()
+  private readonly source: MediaSource
   private readonly url: string
   private buffer: SourceBuffer | null = null
   private plan: PreviewPlan | null = null
@@ -61,6 +86,11 @@ export class PreviewEngine {
     private readonly video: HTMLVideoElement,
     private readonly events: PreviewEngineEvents,
   ) {
+    const found = previewSourceCtor()
+    if (!found) throw new Error('MediaSource fehlt')
+    this.source = new found.ctor()
+    // `ManagedMediaSource` (iPhone) spielt nur, wenn AirPlay für das Element aus ist.
+    if (found.managed) video.disableRemotePlayback = true
     this.url = URL.createObjectURL(this.source)
     this.source.addEventListener(
       'sourceopen',
@@ -177,7 +207,7 @@ export class PreviewEngine {
       const fail = () => {
         buffer.removeEventListener('updateend', done)
         buffer.removeEventListener('error', fail)
-        reject(new Error('Vorschau-Abschnitt konnte nicht gelesen werden.'))
+        reject(new Error(localizeError('Vorschau-Abschnitt konnte nicht gelesen werden.')))
       }
       buffer.addEventListener('updateend', done)
       buffer.addEventListener('error', fail)

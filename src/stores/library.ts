@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { clamp } from '@/lib/ffmpegCommand'
@@ -466,7 +467,7 @@ export const useLibraryStore = defineStore('library', () => {
    */
   function reupload(id: number): Promise<void> {
     const it = find(id)
-    if (!it) return Promise.reject(new Error('Video nicht mehr vorhanden.'))
+    if (!it) return Promise.reject(new Error(localizeError('Video nicht mehr vorhanden.')))
     uploads.get(id)?.abort()
     update(id, (x) => ({ ...x, mediaId: null, status: 'uploading', progress: 0, error: '' }))
     const run = queue.then(() => runUpload(id))
@@ -474,7 +475,7 @@ export const useLibraryStore = defineStore('library', () => {
     return run.then(() => {
       const cur = find(id)
       if (!cur || cur.status !== 'ready' || !cur.mediaId) {
-        throw new Error(cur?.error || 'Upload fehlgeschlagen.')
+        throw new Error(localizeError(cur?.error || 'Upload fehlgeschlagen.'))
       }
     })
   }

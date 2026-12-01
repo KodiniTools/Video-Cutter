@@ -34,13 +34,6 @@ function siteMetaPlugin(): Plugin {
   }
 }
 
-// COOP/COEP aktivieren "cross-origin isolation" – nötig für multi-thread
-// FFmpeg-Cores und generell empfohlen für FFmpeg.wasm.
-const crossOriginIsolation = {
-  'Cross-Origin-Opener-Policy': 'same-origin',
-  'Cross-Origin-Embedder-Policy': 'require-corp',
-}
-
 export default defineConfig({
   // Für Deployment in ein Unterverzeichnis anpassen, z. B. '/videoschneiden/'.
   base: process.env.VITE_BASE ?? '/',
@@ -51,7 +44,6 @@ export default defineConfig({
     alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
   },
   server: {
-    headers: crossOriginIsolation,
     // /api im Dev auf das lokale Backend weiterleiten (SSE-fähig).
     proxy: {
       '/api': {
@@ -60,7 +52,6 @@ export default defineConfig({
       },
     },
   },
-  preview: { headers: crossOriginIsolation },
   test: {
     environment: 'jsdom',
     globals: true,

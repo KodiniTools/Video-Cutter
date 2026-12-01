@@ -27,6 +27,8 @@ import { aiRouter, aiStatus } from './routes/ai'
 import { aiJobs } from './lib/aiJobs'
 import { gallery } from './lib/gallery'
 import { createApiRateLimit } from './lib/rateLimits'
+import { ownerMiddleware } from './lib/owner'
+import { ownerRouter } from './routes/owner'
 
 async function bootstrap(): Promise<void> {
   await mkdir(config.tmpDir, { recursive: true })
@@ -85,6 +87,10 @@ async function bootstrap(): Promise<void> {
       readMax: config.rateLimitReadMax,
     }),
   )
+
+  // Eigener Bereich je Browser (Kennung als Cookie), siehe lib/owner.ts.
+  app.use('/api', ownerMiddleware)
+  app.use('/api', ownerRouter)
 
   app.get('/api/health', (_req, res) => {
     res.json({

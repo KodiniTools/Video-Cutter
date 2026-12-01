@@ -104,7 +104,7 @@ export function videoHttpError(
   const err = isRecord(body) && isRecord(body.error) ? body.error : {}
   const msg = typeof err.message === 'string' ? err.message : ''
   if (status === 400 && /api key/i.test(msg)) {
-    return new Error('Gemini-API-Key ungültig (GEMINI_API_KEY in der Server-.env prüfen).')
+    return new Error('Die Videoerzeugung ist auf dem Server nicht richtig eingerichtet.')
   }
   if (status === 401 || status === 403) {
     return new Error(
@@ -113,7 +113,7 @@ export function videoHttpError(
   }
   if (status === 404) {
     return new Error(
-      `Gemini-Videomodell „${model}“ nicht gefunden (anderes Modell wählen bzw. GEMINI_VIDEO_MODEL prüfen).`,
+      `Gemini-Videomodell „${model}“ nicht gefunden. Bitte ein anderes Modell wählen.`,
     )
   }
   if (status === 429) {

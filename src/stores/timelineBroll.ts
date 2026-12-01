@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import {
@@ -207,7 +208,8 @@ export const useTimelineBrollStore = defineStore('timelineBroll', () => {
    * `ids`). Ein Fehler betrifft nur seine Stelle; Abbrechen hält alles an.
    */
   async function generate(ids?: readonly number[]): Promise<{ done: number; failed: number }> {
-    if (generating.value) throw new Error('Es werden bereits Zwischenbilder erzeugt.')
+    if (generating.value)
+      throw new Error(localizeError('Es werden bereits Zwischenbilder erzeugt.'))
     stopRequested = false
     let done = 0
     let failed = 0
@@ -271,7 +273,7 @@ export const useTimelineBrollStore = defineStore('timelineBroll', () => {
       }
       return { ok: true, doc }
     })
-    if (!ok) throw new Error('Die Zwischenbilder konnten nicht eingefügt werden.')
+    if (!ok) throw new Error(localizeError('Die Zwischenbilder konnten nicht eingefügt werden.'))
     for (const p of placed) p.item.clipId = p.clipId
     timeline.select(placed.map((p) => p.clipId))
     return placed.length

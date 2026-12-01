@@ -72,10 +72,10 @@ describe('Hilfsfunktionen', () => {
   })
 
   it('videoHttpError übersetzt typische Fehler', () => {
-    expect(videoHttpError(404, {}).message).toMatch(/GEMINI_VIDEO_MODEL/)
+    expect(videoHttpError(404, {}).message).toMatch(/anderes Modell wählen/)
     expect(videoHttpError(429, {}).message).toMatch(/429/)
     expect(videoHttpError(400, { error: { message: 'API key not valid' } }).message).toMatch(
-      /GEMINI_API_KEY/,
+      /nicht richtig eingerichtet/,
     )
     expect(videoHttpError(400, { error: { message: 'bad duration' } }).message).toMatch(
       /400.*bad duration/,

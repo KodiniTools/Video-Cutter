@@ -1,6 +1,7 @@
 import express, { Router, type NextFunction, type Request, type Response } from 'express'
 import { jobManager } from '../lib/jobs'
 import { probeMedia } from '../lib/probe'
+import { ownerOf } from '../lib/owner'
 import {
   SHARE_MIME,
   SharesFullError,
@@ -44,10 +45,10 @@ export const sharesRouter = Router()
  */
 sharesRouter.get(
   '/shares',
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await shareStore.init()
     res.json({
-      shares: shareStore.list().map(view),
+      shares: shareStore.list(ownerOf(req)).map(view),
       totalBytes: shareStore.totalBytes,
       maxBytes: shareStore.maxBytes,
     })
@@ -69,7 +70,7 @@ sharesRouter.post(
     }
     try {
       const info = await probeMedia(out.path).catch(() => null)
-      const share = await shareStore.add(out.path, out.name, info?.duration ?? 0)
+      const share = await shareStore.add(out.path, out.name, info?.duration ?? 0, ownerOf(req))
       res.status(201).json({ share: view(share) })
     } catch (err) {
       if (err instanceof SharesFullError) {
@@ -85,7 +86,7 @@ sharesRouter.delete(
   '/shares/:id',
   asyncHandler(async (req, res) => {
     const id = req.params.id
-    const ok = isShareId(id) && (await shareStore.remove(id))
+    const ok = isShareId(id) && (await shareStore.remove(id, ownerOf(req)))
     res.status(ok ? 200 : 404).json({ deleted: ok })
   }),
 )

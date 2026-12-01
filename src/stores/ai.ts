@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import {
@@ -77,7 +78,7 @@ export const useAiStore = defineStore('ai', () => {
     kind: AiTask,
     start: (onProgress: (p: number) => void) => AiRun<T>,
   ): Promise<T> {
-    if (running.value) throw new Error('Es läuft bereits ein KI-Auftrag.')
+    if (running.value) throw new Error(localizeError('Es läuft bereits ein KI-Auftrag.'))
     task.value = kind
     taskItemId.value = itemId
     progress.value = 0

@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 
@@ -52,9 +53,10 @@ export async function uploadGraphic(png: Blob, signal?: AbortSignal): Promise<Up
     // Altes Backend: Route unbekannt -> generisches „Nicht gefunden.“ bzw. HTML.
     if (res.status === 404 && (!msg || msg === 'Nicht gefunden.'))
       throw new Error(GRAPHICS_UNSUPPORTED)
-    throw new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+    throw new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
   }
-  if (typeof data.id !== 'string' || !data.id) throw new Error(fallbackErrorMessage(502, null))
+  if (typeof data.id !== 'string' || !data.id)
+    throw new Error(localizeError(fallbackErrorMessage(502, null)))
   return {
     id: data.id,
     width: typeof data.width === 'number' ? data.width : 0,

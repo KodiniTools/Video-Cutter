@@ -14,6 +14,7 @@ import {
   type AudioFile,
 } from '../lib/audioLibrary'
 import { runFfmpeg } from '../lib/ffmpeg'
+import { ownerOf } from '../lib/owner'
 import { mediaStore, mediaView, StorageFullError } from '../lib/media'
 import { probeMedia } from '../lib/probe'
 import { MICROS_PER_SECOND, parseTimelineDoc } from '../lib/render/doc'
@@ -50,10 +51,10 @@ export const audioLibraryRouter = Router()
  */
 audioLibraryRouter.get(
   '/audio-library',
-  asyncHandler(async (_req, res) => {
+  asyncHandler(async (req, res) => {
     await audioLibrary.init()
     res.json({
-      files: audioLibrary.list().map(view),
+      files: audioLibrary.list(ownerOf(req)).map(view),
       totalBytes: audioLibrary.totalBytes,
       maxBytes: audioLibrary.maxBytes,
     })
@@ -109,7 +110,7 @@ audioLibraryRouter.post(
     mediaStore.acquire([item.id])
     try {
       await runFfmpeg(buildClipMp3Args(clip, item.path, out), duration, () => {}).promise
-      const file = await audioLibrary.add(out, name, duration)
+      const file = await audioLibrary.add(out, name, duration, ownerOf(req))
       res.status(201).json({ file: view(file) })
     } catch (err) {
       if (err instanceof AudioLibraryFullError) {
@@ -130,7 +131,7 @@ audioLibraryRouter.get(
   asyncHandler(async (req, res) => {
     await audioLibrary.init()
     const id = req.params.id
-    const file = isAudioFileId(id) ? audioLibrary.get(id) : undefined
+    const file = isAudioFileId(id) ? audioLibrary.get(id, ownerOf(req)) : undefined
     if (!file) {
       res.status(404).json({ error: 'Datei nicht im Ton-Ordner.' })
       return
@@ -150,7 +151,7 @@ audioLibraryRouter.post(
   asyncHandler(async (req, res) => {
     await audioLibrary.init()
     const id = req.params.id
-    const file = isAudioFileId(id) ? audioLibrary.get(id) : undefined
+    const file = isAudioFileId(id) ? audioLibrary.get(id, ownerOf(req)) : undefined
     if (!file) {
       res.status(404).json({ error: 'Datei nicht im Ton-Ordner.' })
       return
@@ -180,7 +181,7 @@ audioLibraryRouter.delete(
   '/audio-library/:id',
   asyncHandler(async (req, res) => {
     const id = req.params.id
-    const ok = isAudioFileId(id) && (await audioLibrary.remove(id))
+    const ok = isAudioFileId(id) && (await audioLibrary.remove(id, ownerOf(req)))
     res.status(ok ? 200 : 404).json({ deleted: ok })
   }),
 )

@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 /**
  * Bild-Clip (Standbild als Video): Der Browser zeichnet das Hintergrundbild
  * in der Zielgröße auf ein Canvas (Einpassen/Füllen/unscharfer Rand oder nur
@@ -115,9 +116,9 @@ export async function renderStillPng(
   canvas.width = size.width
   canvas.height = size.height
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas nicht verfügbar.')
+  if (!ctx) throw new Error(localizeError('Canvas nicht verfügbar.'))
   drawStill(ctx, size.width, size.height, image, fit, background)
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  if (!blob) throw new Error('Bild konnte nicht erzeugt werden.')
+  if (!blob) throw new Error(localizeError('Bild konnte nicht erzeugt werden.'))
   return blob
 }

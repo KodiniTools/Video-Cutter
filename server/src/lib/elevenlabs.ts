@@ -124,7 +124,7 @@ export function elevenlabsHttpError(status: number, body: unknown): Error {
         'Dem ElevenLabs-API-Key fehlt eine Berechtigung (Text to Speech und Voices: Lesen erlauben).',
       )
     }
-    return new Error('ElevenLabs-API-Key ungültig (ELEVENLABS_API_KEY in der Server-.env prüfen).')
+    return new Error('Der KI-Sprecher ist auf dem Server nicht richtig eingerichtet.')
   }
   if (status === 403) return new Error('Der ElevenLabs-API-Key hat keinen Zugriff darauf.')
   if (status === 404) return new Error('Diese Stimme gibt es bei ElevenLabs nicht (mehr).')

@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 
@@ -52,8 +53,8 @@ async function readError(res: Response, routeMissing: boolean): Promise<Error> {
   }
   // Altes Backend: Route unbekannt -> generisches „Nicht gefunden.“ bzw. HTML.
   if (res.status === 404 && (routeMissing || !msg || msg === 'Nicht gefunden.'))
-    return new Error(!msg || msg === 'Nicht gefunden.' ? SHARES_UNSUPPORTED : msg)
-  return new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+    return new Error(!msg || msg === 'Nicht gefunden.' ? SHARES_UNSUPPORTED : localizeError(msg))
+  return new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
 }
 
 /**
@@ -90,7 +91,7 @@ export async function createShare(jobId: string): Promise<SharedVideo> {
   })
   if (!res.ok) throw await readError(res, false)
   const share = parseSharedVideo(((await res.json()) as { share?: unknown }).share)
-  if (!share) throw new Error(fallbackErrorMessage(502, null))
+  if (!share) throw new Error(localizeError(fallbackErrorMessage(502, null)))
   return share
 }
 

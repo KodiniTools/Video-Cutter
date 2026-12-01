@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { copyFile, link, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { config } from '../config'
+import { isOwnerId, ownedBy } from './owner'
 
 /**
  * Geteilte Videos: Fertig exportierte Videos, die dauerhaft auf dem Server
@@ -24,6 +25,8 @@ export interface SharedVideo {
   size: number
   /** Länge in Sekunden (0 = unbekannt). */
   duration: number
+  /** Kennung des Browsers, der das Video geteilt hat (fehlt bei alten Einträgen). */
+  owner?: string
 }
 
 export class SharesFullError extends Error {}
@@ -83,6 +86,7 @@ export function parseShareMeta(raw: unknown): SharedVideo | null {
     createdAt: n(raw.createdAt),
     size: n(raw.size),
     duration: n(raw.duration),
+    ...(isOwnerId(raw.owner) ? { owner: raw.owner } : {}),
   }
 }
 
@@ -131,13 +135,36 @@ export class ShareStore {
     return this.maxTotalBytes
   }
 
-  /** Neueste zuerst. */
-  list(): SharedVideo[] {
-    return [...this.items.values()].sort((a, b) => b.createdAt - a.createdAt)
+  /** Neueste zuerst; mit `owner` nur dessen Videos. */
+  list(owner?: string): SharedVideo[] {
+    return [...this.items.values()]
+      .filter((v) => ownedBy(v, owner))
+      .sort((a, b) => b.createdAt - a.createdAt)
   }
 
-  get(id: string): SharedVideo | undefined {
-    return this.items.get(id)
+  get(id: string, owner?: string): SharedVideo | undefined {
+    const v = this.items.get(id)
+    return v && ownedBy(v, owner) ? v : undefined
+  }
+
+  /** Belegter Speicher eines Besitzers. */
+  bytesOf(owner?: string): number {
+    let n = 0
+    for (const i of this.items.values()) if (ownedBy(i, owner)) n += i.size
+    return n
+  }
+
+  /** Alte Einträge ohne Besitzer übernehmen; liefert die Anzahl. */
+  async adoptUnowned(owner: string): Promise<number> {
+    await this.init()
+    let n = 0
+    for (const v of this.items.values()) {
+      if (v.owner) continue
+      v.owner = owner
+      await writeFile(path.join(this.dir, `${v.id}.json`), JSON.stringify(v))
+      n++
+    }
+    return n
   }
 
   getByToken(token: string): SharedVideo | undefined {
@@ -149,7 +176,7 @@ export class ShareStore {
    * derselben Platte ohne Kopieren, sonst als Kopie). Wirft SharesFullError,
    * wenn das Limit erreicht ist.
    */
-  async add(src: string, name: string, duration: number): Promise<SharedVideo> {
+  async add(src: string, name: string, duration: number, owner?: string): Promise<SharedVideo> {
     await this.init()
     const { size } = await stat(src)
     if (this.totalBytes + size > this.maxTotalBytes) {
@@ -166,6 +193,7 @@ export class ShareStore {
       createdAt: Date.now(),
       size,
       duration: Math.max(0, duration),
+      ...(owner ? { owner } : {}),
     }
     const file = this.filePath(video)
     await link(src, file).catch(() => copyFile(src, file))
@@ -177,10 +205,10 @@ export class ShareStore {
   }
 
   /** Löscht das Video; der Link ist danach ungültig. */
-  async remove(id: string): Promise<boolean> {
+  async remove(id: string, owner?: string): Promise<boolean> {
     await this.init()
     const video = this.items.get(id)
-    if (!video) return false
+    if (!video || !ownedBy(video, owner)) return false
     this.items.delete(id)
     this.byToken.delete(video.token)
     await Promise.all(

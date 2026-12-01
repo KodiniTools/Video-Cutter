@@ -3,6 +3,7 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { config } from '../config'
 import { runFfmpeg } from './ffmpeg'
+import { isOwnerId, ownedBy } from './owner'
 
 /**
  * Galerie der KI-Bilder: Jedes erzeugte Bild wird dauerhaft in einem Ordner
@@ -25,6 +26,8 @@ export interface GalleryImage {
   size: number
   /** Gemini-Modell, das die Datei erzeugt hat ('' = unbekannt, ältere Einträge). */
   model: string
+  /** Kennung des Browsers, der den Eintrag erzeugt hat (fehlt bei alten Einträgen). */
+  owner?: string
 }
 
 export class GalleryFullError extends Error {}
@@ -59,6 +62,7 @@ export function parseGalleryMeta(raw: unknown): GalleryImage | null {
     createdAt: typeof raw.createdAt === 'number' ? raw.createdAt : 0,
     size: typeof raw.size === 'number' && raw.size >= 0 ? raw.size : 0,
     model: typeof raw.model === 'string' ? raw.model.slice(0, 80) : '',
+    ...(isOwnerId(raw.owner) ? { owner: raw.owner } : {}),
   }
 }
 
@@ -110,16 +114,45 @@ export class Gallery {
   }
 
   /** Neueste zuerst. */
-  list(): GalleryImage[] {
-    return [...this.items.values()].sort((a, b) => b.createdAt - a.createdAt)
+  list(owner?: string): GalleryImage[] {
+    return [...this.items.values()]
+      .filter((i) => ownedBy(i, owner))
+      .sort((a, b) => b.createdAt - a.createdAt)
   }
 
-  get(id: string): GalleryImage | undefined {
-    return this.items.get(id)
+  get(id: string, owner?: string): GalleryImage | undefined {
+    const img = this.items.get(id)
+    return img && ownedBy(img, owner) ? img : undefined
+  }
+
+  /** Belegter Speicher eines Besitzers. */
+  bytesOf(owner?: string): number {
+    let n = 0
+    for (const i of this.items.values()) if (ownedBy(i, owner)) n += i.size
+    return n
+  }
+
+  /** Alte Einträge ohne Besitzer übernehmen; liefert die Anzahl. */
+  async adoptUnowned(owner: string): Promise<number> {
+    await this.init()
+    let n = 0
+    for (const img of this.items.values()) {
+      if (img.owner) continue
+      img.owner = owner
+      await writeFile(path.join(this.dir, `${img.id}.json`), JSON.stringify(img))
+      n++
+    }
+    return n
   }
 
   /** Speichert ein Bild. Wirft GalleryFullError, wenn das Limit erreicht ist. */
-  async add(data: Buffer, mime: string, prompt: string, model = ''): Promise<GalleryImage> {
+  async add(
+    data: Buffer,
+    mime: string,
+    prompt: string,
+    model = '',
+    owner?: string,
+  ): Promise<GalleryImage> {
     await this.init()
     if (!EXT[mime]) throw new Error('Bildformat nicht unterstützt.')
     if (this.totalBytes + data.length > this.maxTotalBytes) {
@@ -132,6 +165,7 @@ export class Gallery {
       createdAt: Date.now(),
       size: data.length,
       model,
+      ...(owner ? { owner } : {}),
     }
     const file = this.filePath(img)
     await writeFile(file, data)
@@ -145,10 +179,14 @@ export class Gallery {
   }
 
   /** Pfad des Originals bzw. der Vorschau (Original, falls keine Vorschau da ist). */
-  async pathOf(id: string, thumb: boolean): Promise<{ path: string; mime: string } | null> {
+  async pathOf(
+    id: string,
+    thumb: boolean,
+    owner?: string,
+  ): Promise<{ path: string; mime: string } | null> {
     await this.init()
     const img = this.items.get(id)
-    if (!img) return null
+    if (!img || !ownedBy(img, owner)) return null
     if (thumb) {
       const t = this.thumbPath(id)
       try {
@@ -161,10 +199,10 @@ export class Gallery {
     return { path: this.filePath(img), mime: img.mime }
   }
 
-  async remove(id: string): Promise<boolean> {
+  async remove(id: string, owner?: string): Promise<boolean> {
     await this.init()
     const img = this.items.get(id)
-    if (!img) return false
+    if (!img || !ownedBy(img, owner)) return false
     this.items.delete(id)
     await Promise.all(
       [this.filePath(img), this.thumbPath(id), path.join(this.dir, `${id}.json`)].map((f) =>

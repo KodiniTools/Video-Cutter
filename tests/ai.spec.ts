@@ -173,7 +173,7 @@ describe('AiPanel', () => {
       vi.fn(async () => new Response(JSON.stringify({ status: 'ok' }))),
     )
     const w = mountPanel()
-    await vi.waitFor(() => expect(w.text()).toContain('veraltet'))
+    await vi.waitFor(() => expect(w.text()).toContain('kennt die KI-Funktionen noch nicht'))
   })
 
   it('zeigt fehlende Einrichtung und sperrt Claude-Funktionen', async () => {
@@ -182,7 +182,7 @@ describe('AiPanel', () => {
       vi.fn(async () => new Response(JSON.stringify({ ai: { transcribe: true, claude: false } }))),
     )
     const w = mountPanel()
-    await vi.waitFor(() => expect(w.text()).toContain('ANTHROPIC_API_KEY'))
+    await vi.waitFor(() => expect(w.text()).toContain('noch nicht eingerichtet'))
     const btn = w.findAll('button').find((b) => b.text() === 'Sprache erkennen')
     expect(btn?.attributes('disabled')).toBeUndefined()
   })

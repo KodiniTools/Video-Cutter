@@ -1,3 +1,4 @@
+import { localizeError } from '@/lib/errorText'
 import { API_BASE } from './apiBase'
 import { fallbackErrorMessage, retryAfterOf } from './httpError'
 
@@ -108,7 +109,7 @@ async function errorFrom(res: Response): Promise<Error> {
     // Altes Backend: Route unbekannt -> generisches „Nicht gefunden.“ bzw. HTML.
     return new Error(!msg || msg === 'Nicht gefunden.' ? DERIVED_UNSUPPORTED : DERIVED_MEDIA_GONE)
   }
-  return new Error(msg || fallbackErrorMessage(res.status, retryAfterOf(res)))
+  return new Error(localizeError(msg || fallbackErrorMessage(res.status, retryAfterOf(res))))
 }
 
 const base = (id: string) => `${API_BASE}/api/media/${encodeURIComponent(id)}`

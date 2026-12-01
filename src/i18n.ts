@@ -9,7 +9,7 @@ const messages = {
     },
     drop: {
       title: 'Videos hierher ziehen oder klicken',
-      hint: 'MP4, WebM, MOV … Mehrere Videos möglich. Sie werden einmal auf den Server geladen und dort gespeichert, bis du sie löschst.',
+      hint: 'MP4, WebM, MOV … Mehrere Videos möglich. Sie werden einmal auf den Server geladen. Unbenutzte Videos löscht der Server nach etwa 2 Stunden; zum Aufbewahren als Projekt speichern.',
       noVideo: 'Noch kein Video – lade eines hoch, um loszulegen.',
     },
     library: {
@@ -55,8 +55,7 @@ const messages = {
       create: 'Bild-Clip erstellen',
       creating: 'Wird erstellt …',
       failed: 'Der Bild-Clip konnte nicht erstellt werden.',
-      outdated:
-        'Das Backend kennt Bild-Clips noch nicht (veraltet). Bitte das Backend neu deployen.',
+      outdated: 'Der Server kennt Bild-Clips noch nicht. Bitte später erneut versuchen.',
       hint: 'Der Clip erscheint in der Liste und ist sofort im Editor markiert: Dort Texte, Formen, Emojis und eigene Bilder hinzufügen und einbrennen. Beim Zusammenfügen verhält er sich wie ein Video (Reihenfolge, Übergänge, Musik, stiller Ton).',
     },
     stillAi: {
@@ -89,7 +88,7 @@ const messages = {
       noContext: 'Keine Nachbarclips an dieser Stelle – nur Stichworte und Stil',
       write: '✍ Prompt von Claude schreiben lassen',
       writing: 'Claude schreibt …',
-      noClaude: 'Claude ist auf dem Server nicht eingerichtet (ANTHROPIC_API_KEY).',
+      noClaude: 'Diese KI-Funktion ist auf dem Server nicht eingerichtet.',
       prompt: 'Prompt (frei änderbar)',
       promptPlaceholder:
         'Beschreibung des Bildes – selbst schreiben oder von Claude schreiben lassen',
@@ -103,10 +102,8 @@ const messages = {
       downloadFailed: 'Das Bild konnte nicht gespeichert werden.',
       partial: '{n} Variante(n) sind fehlgeschlagen.',
       failed: 'Die KI-Anfrage ist fehlgeschlagen.',
-      outdated:
-        'Das Backend kennt die KI-Bilder noch nicht (veraltet). Bitte das Backend neu deployen.',
-      noImageKey:
-        'Die Bilderzeugung ist auf dem Server nicht eingerichtet: GEMINI_API_KEY in die Backend-.env eintragen (oder Backend veraltet).',
+      outdated: 'Der Server kennt die KI-Bilder noch nicht. Bitte später erneut versuchen.',
+      noImageKey: 'Die Bilderzeugung ist auf dem Server nicht eingerichtet.',
       hint: 'Texte nicht ins Bild malen lassen – Titel besser danach im Editor als Text einblenden. ⬇ speichert eine Variante als Bilddatei. Die gewählte Variante wird zum Hintergrundbild; Größe und Seitenverhältnis richten sich nach „Größe“.',
     },
     gallery: {
@@ -125,8 +122,7 @@ const messages = {
       confirmDelete: 'Nochmals klicken: Bild endgültig vom Server löschen',
       confirmShort: 'Löschen?',
       failed: 'Die Galerie konnte nicht geladen werden.',
-      outdated:
-        'Das Backend kennt die Galerie noch nicht (veraltet). Bitte das Backend neu deployen.',
+      outdated: 'Der Server kennt die Galerie noch nicht. Bitte später erneut versuchen.',
       hint: 'Bild anklicken: als Hintergrund verwenden. Video (▶) anklicken: als Clip in die Liste einfügen. ✍ übernimmt den Prompt, ⬇ lädt herunter, 🗑 löscht das Bild endgültig vom Server (zweiter Klick bestätigt).',
     },
     projects: {
@@ -151,9 +147,8 @@ const messages = {
       none: 'Noch keine Projekte gespeichert.',
       empty: 'Keine Videos – nichts zu speichern.',
       uploadsPending: 'Bitte warten, bis alle Videos hochgeladen sind.',
-      outdated:
-        'Das Server-Backend ist veraltet und kennt Projekte noch nicht. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
-      hint: 'Speichert Videos, Von/Bis, Auswahl, Texte, Formen, Bilder, Musik, Ton-Blende, Übergänge und Ausgabeformat auf dem Server. Der Rückgängig-Verlauf beginnt nach dem Öffnen neu.',
+      outdated: 'Der Server kennt Projekte noch nicht. Bitte später erneut versuchen.',
+      hint: 'Speichert Videos, Von/Bis, Auswahl, Texte, Formen, Bilder, Musik, Ton-Blende, Übergänge und Ausgabeformat auf dem Server. Der Rückgängig-Verlauf beginnt nach dem Öffnen neu. Projekte gehören zu diesem Browser: Auf einem anderen Gerät oder nach dem Löschen der Cookies sind sie nicht mehr erreichbar.',
       progress: {
         saving: 'Projekt wird gespeichert …',
         reupload: '{n} Video(s) werden erneut hochgeladen …',
@@ -306,7 +301,7 @@ const messages = {
       title: 'Text',
       add: '+ Text an dieser Stelle',
       addHint: 'Video an der gewünschten Stelle anhalten und Text hinzufügen.',
-      defaultText: 'Dein Text',
+      defaultText: 'Ihr Text',
       empty: 'Noch kein Text. Optional: Untertitel oder Titel ins Video einblenden.',
       content: 'Text',
       from: 'Von',
@@ -534,7 +529,7 @@ const messages = {
       translate: 'Texte übersetzen',
       translateCount: 'Alle {n} Texte übersetzen',
       translateHint:
-        'Ersetzt deine Texte (auch von Hand eingefügte) durch die Übersetzung. Zeit, Position und Design bleiben gleich. Mit ↶ Rückgängig zurückholbar.',
+        'Ersetzt Ihre Texte (auch von Hand eingefügte) durch die Übersetzung. Zeit, Position und Design bleiben gleich. Mit ↶ Rückgängig zurückholbar.',
       translated: '{n} Texte übersetzt.',
       translatedPartly: '{n} Texte übersetzt, {m} unverändert (keine Übersetzung erhalten).',
       cancel: 'Abbrechen',
@@ -566,12 +561,9 @@ const messages = {
         'Stellt die Aktion auf „Entfernen“ und fügt die Bereiche zur Ausschnitt-Liste hinzu (rückgängig möglich). Danach „Schneiden“.',
       applied: '{n} Bereiche übernommen. Mit „Schneiden“ anwenden.',
       noAudio: 'Dieses Video hat keine Tonspur.',
-      noWhisper:
-        'Die Spracherkennung ist auf dem Server noch nicht eingerichtet (whisper.cpp / WHISPER_MODEL).',
-      noClaude:
-        'Claude ist auf dem Server noch nicht eingerichtet (ANTHROPIC_API_KEY in der Backend-.env).',
-      outdated:
-        'Das Server-Backend ist veraltet und kennt die KI-Funktionen noch nicht. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+      noWhisper: 'Die Spracherkennung ist auf dem Server noch nicht eingerichtet.',
+      noClaude: 'Diese KI-Funktion ist auf dem Server noch nicht eingerichtet.',
+      outdated: 'Der Server kennt die KI-Funktionen noch nicht. Bitte später erneut versuchen.',
     },
     videoSpeed: {
       title: 'Tempo',
@@ -604,7 +596,7 @@ const messages = {
         squ: 'Wurzel',
       },
       noAudio: 'Das markierte Video hat keinen Ton – hier wirkt die Blende nicht.',
-      hint: 'Gilt für jedes Schneiden und Zusammenfügen von Videos mit Ton (bei Musik auch für die Musik). Bleibt eingestellt, bis du es abschaltest. Erzwingt Neu-Kodieren.',
+      hint: 'Gilt für jedes Schneiden und Zusammenfügen von Videos mit Ton (bei Musik auch für die Musik). Bleibt eingestellt, bis Sie es abschalten. Erzwingt Neu-Kodieren.',
     },
     music: {
       title: 'Hintergrundmusik',
@@ -659,33 +651,33 @@ const messages = {
     errors: {
       notVideo: 'Bitte eine Videodatei auswählen.',
       cropUnsupported:
-        'Das Server-Backend ist veraltet und unterstützt den Bildausschnitt noch nicht. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder den Bildausschnitt deaktivieren.',
+        'Der Server unterstützt den Bildausschnitt noch nicht. Bitte später erneut versuchen oder den Bildausschnitt deaktivieren.',
       appendUnsupported:
-        'Das Server-Backend ist veraltet und kann noch keine Videos zusammenfügen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder die angehängten Videos entfernen.',
+        'Der Server kann noch keine Videos zusammenfügen. Bitte später erneut versuchen oder die angehängten Videos entfernen.',
       formatUnsupported:
-        'Das Server-Backend ist veraltet und kennt das gewählte Ausgabeformat noch nicht. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder das Format auf „Original“ stellen.',
+        'Der Server kennt das gewählte Ausgabeformat noch nicht. Bitte später erneut versuchen oder das Format auf „Original“ stellen.',
       musicUnsupported:
-        'Das Server-Backend ist veraltet und kann noch keine Hintergrundmusik hinzufügen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder die Musik entfernen.',
+        'Der Server kann noch keine Hintergrundmusik hinzufügen. Bitte später erneut versuchen oder die Musik entfernen.',
       audioFadeUnsupported:
-        'Das Server-Backend ist veraltet und kann den Ton noch nicht ein- und ausblenden. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder „Ton ein- und ausblenden“ abschalten.',
+        'Der Server kann den Ton noch nicht ein- und ausblenden. Bitte später erneut versuchen oder „Ton ein- und ausblenden“ abschalten.',
       mediaUnsupported:
-        'Das Server-Backend ist veraltet und kann noch keine Videos speichern. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+        'Der Server kann noch keine Videos speichern. Bitte später erneut versuchen.',
       speedUnsupported:
-        'Das Server-Backend ist veraltet und kann das Tempo eines Videos noch nicht ändern. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+        'Der Server kann das Tempo eines Videos noch nicht ändern. Bitte später erneut versuchen.',
       muteUnsupported:
-        'Das Server-Backend ist veraltet und kann Videos noch nicht stumm schalten. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder „Stumm“ abschalten.',
+        'Der Server kann Videos noch nicht stumm schalten. Bitte später erneut versuchen oder „Stumm“ abschalten.',
       previewUnsupported:
-        'Das Server-Backend ist veraltet und kann noch keine Vorschau des Zusammenfügens erstellen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder direkt zusammenfügen.',
+        'Der Server kann noch keine Vorschau des Zusammenfügens erstellen. Bitte später erneut versuchen oder direkt zusammenfügen.',
       textUnsupported:
-        'Das Server-Backend ist veraltet und kann noch keinen Text einbrennen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+        'Der Server kann noch keinen Text einbrennen. Bitte später erneut versuchen.',
       graphicsUnsupported:
-        'Das Server-Backend ist veraltet und kann noch keine Formen/Emojis einbrennen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+        'Der Server kann noch keine Formen/Emojis einbrennen. Bitte später erneut versuchen.',
       animationsUnsupported:
-        'Das Server-Backend ist veraltet und kennt die neuen Animationen und das Tempo unter 0,25× noch nicht. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+        'Der Server kennt die neuen Animationen und das Tempo unter 0,25× noch nicht. Bitte später erneut versuchen.',
       animSpeedUnsupported:
-        'Das Server-Backend ist veraltet und kennt das Tempo von Animationen noch nicht. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder das Tempo auf 1× stellen.',
+        'Der Server kennt das Tempo von Animationen noch nicht. Bitte später erneut versuchen oder das Tempo auf 1× stellen.',
       graphicMotionUnsupported:
-        'Das Server-Backend ist veraltet und kann „Aufploppen“ und Dauer-Animationen von Formen/Emojis/Bildern noch nicht einbrennen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API) oder diese Animationen abwählen.',
+        'Der Server kann „Aufploppen“ und Dauer-Animationen von Formen/Emojis/Bildern noch nicht einbrennen. Bitte später erneut versuchen oder diese Animationen abwählen.',
       imageTooLarge:
         'Ein Bild ist für das Einbrennen zu groß (höchstens 16 MB als PNG). Bitte das Bild kleiner einstellen oder zuschneiden.',
     },
@@ -704,7 +696,7 @@ const messages = {
       prepareFailed: 'Vorschau konnte nicht vorbereitet werden.',
       retry: 'Erneut versuchen',
       unsupported:
-        'Das Server-Backend ist veraltet und kann Vorschau, Wellenform und Filmstreifen noch nicht erzeugen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+        'Der Server kann Vorschau, Wellenform und Filmstreifen noch nicht erzeugen. Bitte später erneut versuchen.',
       ready: 'Bereit',
       remove: 'Entfernen',
       removeNamed: '{name} entfernen',
@@ -726,10 +718,9 @@ const messages = {
       showImageNamed: '{name} groß anzeigen',
       closeImage: 'Schließen',
       imageUnsupported:
-        'Das Server-Backend ist veraltet und nimmt noch keine Bilder an. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API). Über „+ Bild“ lassen sich Bilder weiter nur im Browser einfügen.',
+        'Der Server nimmt noch keine Bilder an. Bitte später erneut versuchen. Über „+ Bild“ lassen sich Bilder weiter nur im Browser einfügen.',
       imageLoadFailed: 'Das Bild konnte nicht geladen werden.',
-      audioUnsupported:
-        'Das Server-Backend ist veraltet und nimmt noch keine Tondateien an. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+      audioUnsupported: 'Der Server nimmt noch keine Tondateien an. Bitte später erneut versuchen.',
       inUse: 'Diese Datei wird in der Timeline verwendet. Bitte zuerst die Clips löschen.',
       rejected: 'Weder Video, Ton noch Bild (JPEG, PNG, WebP), übersprungen: {names}',
       generatedUnsaved:
@@ -737,7 +728,7 @@ const messages = {
     },
     timeline: {
       empty:
-        'Noch keine Clips. Lege ein Video aus der Medienliste mit „+ Timeline“ auf die Timeline.',
+        'Noch keine Clips. Legen Sie ein Video aus der Medienliste mit „+ Timeline“ auf die Timeline.',
       undo: 'Rückgängig',
       redo: 'Wiederholen',
       zoomIn: 'Vergrößern',
@@ -810,13 +801,13 @@ const messages = {
         'Die Bilddatei fehlt. Dieser Clip wird in Vorschau und Export übersprungen. Bitte den Clip löschen und das Bild neu einfügen.',
       graphicInspector: '{kind} bearbeiten',
       graphicInspectorHint:
-        'Länge und Zeitpunkt änderst du am Clip in der Timeline. Größen in % der Bildhöhe, Position: Mitte in % der Bildbreite und -höhe. Texte liegen immer über Formen.',
+        'Länge und Zeitpunkt ändern Sie am Clip in der Timeline. Größen in % der Bildhöhe, Position: Mitte in % der Bildbreite und -höhe. Texte liegen immer über Formen.',
       textKeys: {
-        hint: 'Keyframes bewegen den Text: Setze einen am Abspielkopf, gehe an eine andere Stelle und ändere dort Position oder Größe (auch durch Ziehen in der Vorschau), dann entsteht der nächste von selbst. Dazwischen ändern sich Position und Größe gleichmäßig. Hereingleiten und Aufploppen werden mit Keyframes zum Einblenden.',
+        hint: 'Keyframes bewegen den Text: Setzen Sie einen am Abspielkopf, gehen Sie an eine andere Stelle und ändern Sie dort Position oder Größe (auch durch Ziehen in der Vorschau), dann entsteht der nächste von selbst. Dazwischen ändern sich Position und Größe gleichmäßig. Hereingleiten und Aufploppen werden mit Keyframes zum Einblenden.',
       },
       graphicKeys: {
         scale: 'Größe am Abspielkopf',
-        hint: 'Keyframes bewegen die Grafik: Setze einen am Abspielkopf, gehe an eine andere Stelle und ändere dort Position oder Größe (auch durch Ziehen in der Vorschau), dann entsteht der nächste von selbst. Dazwischen ändern sich Position und Größe gleichmäßig.',
+        hint: 'Keyframes bewegen die Grafik: Setzen Sie einen am Abspielkopf, gehen Sie an eine andere Stelle und ändern Sie dort Position oder Größe (auch durch Ziehen in der Vorschau), dann entsteht der nächste von selbst. Dazwischen ändern sich Position und Größe gleichmäßig.',
       },
       clipInspector: {
         title: 'Clip',
@@ -832,7 +823,7 @@ const messages = {
         envelope: {
           title: 'Lautstärke-Kurve',
           add: 'Punkt am Abspielkopf',
-          addOutside: 'Stelle den Abspielkopf auf den Clip, um dort einen Punkt zu setzen.',
+          addOutside: 'Stellen Sie den Abspielkopf auf den Clip, um dort einen Punkt zu setzen.',
           full: 'Mehr Punkte sind nicht möglich.',
           seek: 'Zu {time} springen',
           gain: 'Lautstärke am Punkt {time}',
@@ -879,13 +870,13 @@ const messages = {
         layoutReset: 'Volle Größe und Deckkraft',
         keys: {
           add: '◆ Keyframe am Abspielkopf',
-          addOutside: 'Stelle den Abspielkopf auf den Clip, um dort einen Keyframe zu setzen.',
+          addOutside: 'Stellen Sie den Abspielkopf auf den Clip, um dort einen Keyframe zu setzen.',
           seek: 'Zum Keyframe bei {time} springen',
           smooth: 'Weiche Bewegung (sanft anlaufen und abbremsen)',
           remove: 'Keyframe bei {time} entfernen',
           hidden:
             'Kein Keyframe liegt außerhalb des Clips. | Ein Keyframe liegt außerhalb des Clips und wirkt weiter. | {n} Keyframes liegen außerhalb des Clips und wirken weiter.',
-          hint: 'Keyframes bewegen den Clip: Setze einen am Abspielkopf, gehe an eine andere Stelle und ändere dort Größe, Lage oder Deckkraft, dann entsteht der nächste von selbst. Dazwischen ändern sich Größe, Lage und Deckkraft gleichmäßig, so lässt sich ein Clip auch ein- und ausblenden.',
+          hint: 'Keyframes bewegen den Clip: Setzen Sie einen am Abspielkopf, gehen Sie an eine andere Stelle und ändern Sie dort Größe, Lage oder Deckkraft, dann entsteht der nächste von selbst. Dazwischen ändern sich Größe, Lage und Deckkraft gleichmäßig, so lässt sich ein Clip auch ein- und ausblenden.',
         },
         layoutHint:
           'Verkleinert den Clip und legt ihn an eine Stelle im Bild. Darunter ist zu sehen, was auf den Video-Spuren weiter unten liegt, sonst der Hintergrund. Das Bild bleibt immer ganz im Projektformat. Ein verkleinerter Clip lässt sich auch direkt in der Vorschau ziehen; der Griff unten rechts ändert die Größe.',
@@ -898,7 +889,7 @@ const messages = {
         fadeOut: 'Ausblenden am Ende',
         fadeOutOn: 'Bild am Clip-Ende ausblenden',
         fadeOutHint:
-          'Das Bild blendet am Ende des Clips aus: auf der untersten Spur in den Hintergrund, auf höheren Spuren auf das Bild darunter. Den Ton blendest du am Ton-Clip aus.',
+          'Das Bild blendet am Ende des Clips aus: auf der untersten Spur in den Hintergrund, auf höheren Spuren auf das Bild darunter. Den Ton blenden Sie am Ton-Clip aus.',
         transitionHint:
           'Der Übergang kommt vom vorigen Clip derselben Spur, sonst aus dem Hintergrund. „Ein-/Ausblenden“ blendet den vorigen Clip aus und diesen ein (je die halbe Dauer). Die anderen laufen in der halben Dauer über dem angehaltenen letzten Bild des vorigen Clips. Die Länge der Timeline bleibt gleich.',
         hint: 'Das Tempo gilt für Bild und verknüpften Ton gemeinsam (die Tonhöhe bleibt). Schneller macht den Clip kürzer, langsamer länger.',
@@ -938,20 +929,19 @@ const messages = {
         added: '„{name}“ liegt am Abspielkopf und in der Medienliste.',
         addedPoolOnly: '„{name}“ liegt in der Medienliste (am Abspielkopf war kein Platz).',
         usage: '{used} von {max} belegt',
-        hint: 'Die MP3s bleiben dauerhaft auf dem Server, auch nach Neuladen, Neustart und Deploy, bis du sie löschst.',
+        hint: 'Die MP3s bleiben dauerhaft auf dem Server, auch nach dem Neuladen der Seite, bis Sie sie löschen. Der Ton-Ordner gehört zu diesem Browser.',
         failed: 'Der Ton-Ordner ist gerade nicht erreichbar.',
         playFailed: 'Die MP3 lässt sich nicht abspielen.',
-        outdated:
-          'Das Backend kennt den Ton-Ordner noch nicht (veraltet). Bitte das Backend neu deployen.',
+        outdated: 'Der Server kennt den Ton-Ordner noch nicht. Bitte später erneut versuchen.',
       },
       voiceOver: {
         open: '🗣 KI-Sprecher',
         openHint:
           'Einen Text mit einer KI-Stimme (ElevenLabs) vertonen und am Abspielkopf einfügen',
         title: 'KI-Sprecher',
-        outdated: 'Das Backend kennt den KI-Sprecher noch nicht. Bitte das Backend neu deployen.',
+        outdated: 'Der Server kennt den KI-Sprecher noch nicht. Bitte später erneut versuchen.',
         noKey:
-          'ElevenLabs ist noch nicht eingerichtet: ELEVENLABS_API_KEY in /opt/video-cutter-server/.env eintragen und den Server neu starten (pm2 restart video-cutter-api --update-env). Text schreiben und übersetzen geht schon.',
+          'Der KI-Sprecher ist auf dem Server noch nicht eingerichtet. Text schreiben und übersetzen geht schon.',
         language: 'Sprache',
         writeOpen: 'Text von Claude schreiben lassen',
         idea: 'Worum soll es gehen?',
@@ -1032,7 +1022,7 @@ const messages = {
           '{n} Bereiche herausgeschnitten, {m} lagen nicht mehr im Clip und wurden ausgelassen.',
         highlights: {
           title: 'Highlights als kurzer Clip',
-          hint: 'Claude wählt aus dem Gesprochenen des markierten Clips die besten Stellen für einen Short (Reels, TikTok, YouTube Shorts). Du prüfst sie und übernimmst sie als neuen, kurzen Clip.',
+          hint: 'Claude wählt aus dem Gesprochenen des markierten Clips die besten Stellen für einen Short (Reels, TikTok, YouTube Shorts). Sie prüfen sie und übernehmen sie als neuen, kurzen Clip.',
           target: 'Ziel-Länge (s)',
           find: 'Beste Stellen finden',
           refind: 'Neu suchen',
@@ -1056,14 +1046,14 @@ const messages = {
           },
           apply: 'Als kurzen Clip übernehmen ({n})',
           applyHint:
-            'Ersetzt die Timeline durch die angehakten Stellen hintereinander, im gewählten Format mittig zugeschnitten. Texte, andere Spuren und Marker fallen weg. Mit Rückgängig kommt die alte Timeline zurück. Ein geöffnetes Projekt bleibt unverändert: Den kurzen Clip speicherst du als neues Projekt.',
+            'Ersetzt die Timeline durch die angehakten Stellen hintereinander, im gewählten Format mittig zugeschnitten. Texte, andere Spuren und Marker fallen weg. Mit Rückgängig kommt die alte Timeline zurück. Ein geöffnetes Projekt bleibt unverändert: Den kurzen Clip speichern Sie als neues Projekt.',
           applied:
-            'Kurzer Clip erstellt: {s}, Stellen: {n}. Den Bildausschnitt jeder Stelle kannst du im Feld „Clip“ unter „Zuschneiden“ verschieben.',
+            'Kurzer Clip erstellt: {s}, Stellen: {n}. Den Bildausschnitt jeder Stelle können Sie im Feld „Clip“ unter „Zuschneiden“ verschieben.',
           mark: 'Highlight: {title}',
         },
         broll: {
           title: 'Zwischenbilder (B-Roll)',
-          hint: 'Claude liest das Gesprochene der ganzen Timeline und sucht Stellen, an denen ein passendes Bild oder kurzes Video das Gesagte zeigt. Du prüfst und änderst die Vorschläge, dann erzeugt Gemini sie. Erst „Einfügen“ legt sie über das Video; der Ton läuft weiter.',
+          hint: 'Claude liest das Gesprochene der ganzen Timeline und sucht Stellen, an denen ein passendes Bild oder kurzes Video das Gesagte zeigt. Sie prüfen und ändern die Vorschläge, dann erzeugt Gemini sie. Erst „Einfügen“ legt sie über das Video; der Ton läuft weiter.',
           mode: 'Art der Zwischenbilder',
           modes: {
             auto: 'Claude entscheidet (meist Bilder)',
@@ -1101,11 +1091,11 @@ const messages = {
         },
         publish: {
           title: 'Titel, Beschreibung und Kapitel',
-          hint: 'Claude liest das Gesprochene der ganzen Timeline (Ton der Videos, ohne Musik) und schlägt Titel, eine Beschreibung, Hashtags und Kapitel vor, z. B. für YouTube. Du kannst alles bearbeiten und kopieren.',
+          hint: 'Claude liest das Gesprochene der ganzen Timeline (Ton der Videos, ohne Musik) und schlägt Titel, eine Beschreibung, Hashtags und Kapitel vor, z. B. für YouTube. Sie können alles bearbeiten und kopieren.',
           language: 'Sprache der Texte',
           create: 'Titel und Beschreibung erzeugen',
           recreate: 'Neu erzeugen',
-          created: 'Fertig. Prüfe und bearbeite die Vorschläge, dann kopieren.',
+          created: 'Fertig. Prüfen und bearbeiten Sie die Vorschläge, dann kopieren.',
           noSpeech: 'Auf der Timeline gibt es keinen hörbaren Ton zum Auswerten.',
           tooMany: 'Zu viele verschiedene Videos auf der Timeline (höchstens {n}).',
           titles: 'Titelvorschläge',
@@ -1149,14 +1139,14 @@ const messages = {
         clear: 'Standard aufheben',
         clearTitle:
           'Hebt den gespeicherten Standard auf. Vorhandene Texte bleiben, wie sie sind; neue Texte bekommen wieder die Vorgabe.',
-        none: 'Kein Standard gespeichert. Speicherst du diesen Text als Standard, übernehmen alle vorhandenen und neuen Texte seine Einstellungen.',
+        none: 'Kein Standard gespeichert. Speichern Sie diesen Text als Standard, übernehmen alle vorhandenen und neuen Texte seine Einstellungen.',
         active:
-          'Dieser Text entspricht dem gespeicherten Standard. Du kannst ihn trotzdem einzeln ändern.',
+          'Dieser Text entspricht dem gespeicherten Standard. Sie können ihn trotzdem einzeln ändern.',
         differs: 'Dieser Text weicht vom gespeicherten Standard ab (eigene Einstellungen).',
       },
       textInspector: 'Text bearbeiten',
       textInspectorHint:
-        'Länge und Zeitpunkt änderst du am Clip in der Timeline. Position: Mitte des Textes in % der Bildbreite und -höhe – oder den Rahmen im Bild ziehen.',
+        'Länge und Zeitpunkt ändern Sie am Clip in der Timeline. Position: Mitte des Textes in % der Bildbreite und -höhe – oder den Rahmen im Bild ziehen.',
       track: {
         rename: 'Name der Spur',
         renameTitle: 'Doppelklick zum Umbenennen',
@@ -1247,7 +1237,7 @@ const messages = {
         title: 'Takt der Musik',
         intro:
           'Erkennt die Schläge im Ton des markierten Clips (ohne KI). Das Raster erscheint als feine Linien auf der Timeline, Clips und Marker rasten daran ein. Übernommen wird erst auf Knopfdruck.',
-        pick: 'Markiere einen Musik- oder Video-Clip mit Ton.',
+        pick: 'Markieren Sie einen Musik- oder Video-Clip mit Ton.',
         source: 'Takt von: {name}',
         detect: '♪ Takt erkennen',
         detecting: 'Takt wird erkannt …',
@@ -1255,8 +1245,7 @@ const messages = {
         result: '≈ {bpm} BPM · {n} Schläge',
         none: 'In diesem Ton wurde kein gleichmäßiger Takt gefunden.',
         sourceGone: 'Der Clip mit dem erkannten Takt ist nicht mehr auf der Timeline.',
-        outdated:
-          'Das Backend kennt die Takt-Erkennung noch nicht (veraltet). Bitte das Backend neu deployen.',
+        outdated: 'Der Server kennt die Takt-Erkennung noch nicht. Bitte später erneut versuchen.',
         grid: 'Raster',
         grids: {
           half: 'Halbe Schläge',
@@ -1313,7 +1302,7 @@ const messages = {
         endTitle: 'So verschieben, dass das Ende genau am Abspielkopf liegt',
         wholeTrack: 'Ganze Spur mitverschieben (alle Clips der Spur)',
         overlap:
-          'Direkt daneben liegt ein anderer Clip, es ist kein Platz frei. Schalte „Nachbarn kürzen“ ein, dann macht der Nachbar Platz.',
+          'Direkt daneben liegt ein anderer Clip, es ist kein Platz frei. Schalten Sie „Nachbarn kürzen“ ein, dann macht der Nachbar Platz.',
         overlapTrim: 'Der Nachbar lässt sich nicht weiter kürzen. Nichts wurde verschoben.',
         trimNeighbours: 'Nachbarn kürzen, wenn sie im Weg sind',
         beforeZero: 'Dann würde es vor 0:00 beginnen. Nichts wurde verschoben.',
@@ -1328,11 +1317,12 @@ const messages = {
       kind: { video: 'Video', audio: 'Ton', overlay: 'Ebene' },
     },
     timelinePreview: {
-      empty: 'Lege einen Clip auf die Timeline, dann erscheint hier die Vorschau.',
+      empty: 'Legen Sie einen Clip auf die Timeline, dann erscheint hier die Vorschau.',
       rendering: 'Vorschau wird auf dem Server gerendert …',
       unsupported:
-        'Das Backend kennt die Vorschau des neuen Editors noch nicht (veraltet). Bitte das Backend neu deployen.',
-      browser: 'Dieser Browser kann die Vorschau nicht abspielen (H.264/AAC über MSE fehlt).',
+        'Der Server kennt die Vorschau des neuen Editors noch nicht. Bitte später erneut versuchen.',
+      browser:
+        'Die Vorschau ist auf diesem Gerät nicht verfügbar. Schneiden und Exportieren funktionieren trotzdem.',
       play: 'Abspielen',
       pause: 'Pause',
       toStart: 'Zum Anfang',
@@ -1350,7 +1340,7 @@ const messages = {
         'Gesamtlautstärke: wirkt nach dem Mischen aller Spuren auf Vorschau und Exportdatei (100 % = unverändert).',
       fullTitle:
         'Vorschau in der Größe der Ausgabedatei aus den Originalvideos rendern (Bildgüte wie Export „Hoch“). Das Rendern dauert deutlich länger; ausgeschaltet läuft die schnelle Vorschau mit höchstens 540 px Höhe.',
-      fullUnsupported: 'Backend veraltet: volle Auflösung nicht verfügbar.',
+      fullUnsupported: 'Volle Auflösung ist auf dem Server nicht verfügbar.',
       nudge: {
         label: 'Abspielkopf genau verschieben',
         backTitle: 'Abspielkopf {ms} ms zurück (nur bei pausierter Wiedergabe)',
@@ -1378,16 +1368,15 @@ const messages = {
       hint: 'Jeder mit diesem Link kann das Video ansehen und herunterladen, ohne Anmeldung. Unter „Geteilte Videos“ in der Seitenleiste lässt sich der Link wieder löschen.',
       empty: 'Noch nichts geteilt. Nach einem Export im Dialog „Link zum Teilen“ wählen.',
       listHint:
-        'Geteilte Videos bleiben auf dem Server, bis du sie löschst. Löschen macht den Link sofort ungültig.',
+        'Geteilte Videos bleiben auf dem Server, bis Sie sie löschen. Löschen macht den Link sofort ungültig. Die Liste gehört zu diesem Browser.',
       failed: 'Das Teilen ist gerade nicht möglich.',
-      outdated:
-        'Das Backend kennt das Teilen noch nicht (veraltet). Bitte das Backend neu deployen.',
+      outdated: 'Der Server kennt das Teilen noch nicht. Bitte später erneut versuchen.',
     },
     timelineExport: {
       chapters:
         'Ein Marker wird als Kapitel in die Datei geschrieben. | {n} Marker werden als Kapitel in die Datei geschrieben.',
       open: 'Exportieren',
-      empty: 'Lege zuerst einen Clip auf die Timeline.',
+      empty: 'Legen Sie zuerst einen Clip auf die Timeline.',
       title: 'Video exportieren',
       summary: '{width} × {height} · {fps} Bilder/s · {duration} · MP4 (H.264 + AAC)',
       name: 'Dateiname',
@@ -1431,10 +1420,10 @@ const messages = {
           format: 'Nicht möglich: Das Projektformat weicht von der Größe des Videos ab.',
         },
         missed:
-          'Das Backend kennt den verlustfreien Export noch nicht (veraltet). Das Video wurde in hoher Qualität neu kodiert.',
+          'Der Server kennt den verlustfreien Export noch nicht. Das Video wurde in hoher Qualität neu kodiert.',
       },
       unsupported:
-        'Das Backend kennt den Export des neuen Editors noch nicht (veraltet). Bitte das Backend neu deployen.',
+        'Der Server kennt den Export des neuen Editors noch nicht. Bitte später erneut versuchen.',
     },
     timelineQuality: {
       title: 'Qualitäts-Check',
@@ -1443,7 +1432,7 @@ const messages = {
       measuring: 'Der Ton wird gemessen …',
       loudnessSummary: 'Ton: {lufs} LUFS gesamt · Spitze {peak} dBFS · Umfang {range} LU',
       unsupported:
-        'Das Backend kennt die Ton-Messung noch nicht (veraltet). Geprüft wurden nur Bild und Texte.',
+        'Der Server kennt die Ton-Messung noch nicht. Geprüft wurden nur Bild und Texte.',
       failed: 'Der Ton konnte nicht gemessen werden: {error}',
       retry: 'Erneut messen',
       jump: 'Zeigen',
@@ -1493,12 +1482,12 @@ const messages = {
       autosaveHint:
         'Ein geöffnetes Projekt wird wenige Sekunden nach jeder Änderung von selbst gespeichert. Ein neues Projekt zuerst einmal unter einem Namen speichern.',
       autosavePaused:
-        'Beim Öffnen fehlten Dateien. Es wird erst wieder automatisch gespeichert, nachdem du selbst auf „Speichern“ geklickt hast.',
+        'Beim Öffnen fehlten Dateien. Es wird erst wieder automatisch gespeichert, nachdem Sie selbst auf „Speichern“ geklickt haben.',
       autosaveFailed: 'Automatisches Speichern fehlgeschlagen: {error}',
       statusSaved: 'Alle Änderungen gespeichert',
       statusSaving: 'Wird gespeichert …',
       statusError: 'Automatisches Speichern fehlgeschlagen',
-      empty: 'Lade zuerst ein Video hoch – ein leeres Projekt wird nicht gespeichert.',
+      empty: 'Laden Sie zuerst ein Video hoch – ein leeres Projekt wird nicht gespeichert.',
       mediaGone:
         'Mindestens ein Video liegt nicht mehr auf dem Server (nach längerer Pause aufgeräumt). Bitte das Video erneut hochladen, die Clips neu anlegen und dann speichern.',
       tooMany: 'Zu viele Dateien: Ein Projekt fasst höchstens 50 Videos und 200 Bilder.',
@@ -1507,7 +1496,7 @@ const messages = {
       classicTitle:
         'Projekt der bisherigen App. Es wird beim Öffnen umgewandelt; das gespeicherte Projekt bleibt unverändert.',
       converted:
-        'Es stammt aus dem bisherigen Editor und wurde umgewandelt. Speichere es hier als neues Projekt; das ursprüngliche bleibt unverändert.',
+        'Es stammt aus dem bisherigen Editor und wurde umgewandelt. Speichern Sie es hier als neues Projekt; das ursprüngliche bleibt unverändert.',
       notConverted: 'Nicht übernommen: {list}.',
       skipped: {
         music: 'Hintergrundmusik',
@@ -1520,11 +1509,11 @@ const messages = {
       renameSave: 'Übernehmen',
       renamed: 'Umbenannt in „{name}“.',
       renameOutdated:
-        'Das Server-Backend ist veraltet und kann Projekte noch nicht umbenennen. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
+        'Der Server kann Projekte noch nicht umbenennen. Bitte später erneut versuchen.',
       busy: 'Bitte warten …',
       outdated:
-        'Das Server-Backend ist veraltet und kennt Projekte des neuen Editors noch nicht. Bitte das Backend aktualisieren (deploy/deploy.sh ohne SKIP_API).',
-      hint: 'Speichert Videos, Spuren, Clips, Texte, Formen, eigene Bilder und das Projektformat auf dem Server. Der Rückgängig-Verlauf beginnt nach dem Öffnen neu.',
+        'Der Server kennt Projekte des neuen Editors noch nicht. Bitte später erneut versuchen.',
+      hint: 'Speichert Videos, Spuren, Clips, Texte, Formen, eigene Bilder und das Projektformat auf dem Server. Der Rückgängig-Verlauf beginnt nach dem Öffnen neu. Projekte gehören zu diesem Browser: Auf einem anderen Gerät oder nach dem Löschen der Cookies sind sie nicht mehr erreichbar.',
       progress: {
         saving: 'Projekt wird gespeichert …',
         files: 'Bilder werden übertragen ({i}/{n}) …',
@@ -1550,7 +1539,7 @@ const messages = {
     },
     drop: {
       title: 'Drop videos here or click',
-      hint: 'MP4, WebM, MOV … Several videos at once. They are uploaded once and kept on the server until you delete them.',
+      hint: 'MP4, WebM, MOV … Several videos at once. They are uploaded once. The server deletes unused videos after about 2 hours; save a project to keep them.',
       noVideo: 'No video yet – upload one to get started.',
     },
     library: {
@@ -1596,7 +1585,7 @@ const messages = {
       create: 'Create image clip',
       creating: 'Creating …',
       failed: 'The image clip could not be created.',
-      outdated: 'The backend does not support image clips yet (outdated). Please redeploy it.',
+      outdated: 'The server does not support image clips yet. Please try again later.',
       hint: 'The clip appears in the list and is selected in the editor right away: add texts, shapes, emojis and your own images there and burn them in. When joining it behaves like a video (order, transitions, music, silent audio).',
     },
     stillAi: {
@@ -1629,7 +1618,7 @@ const messages = {
       noContext: 'No neighbouring clips here – keywords and style only',
       write: '✍ Let Claude write the prompt',
       writing: 'Claude is writing …',
-      noClaude: 'Claude is not set up on the server (ANTHROPIC_API_KEY).',
+      noClaude: 'This AI feature is not set up on the server.',
       prompt: 'Prompt (editable)',
       promptPlaceholder: 'Describe the image – write it yourself or let Claude write it',
       generate: '🎨 Generate images',
@@ -1642,9 +1631,8 @@ const messages = {
       downloadFailed: 'The image could not be saved.',
       partial: '{n} variant(s) failed.',
       failed: 'The AI request failed.',
-      outdated: 'The backend does not support AI images yet (outdated). Please redeploy it.',
-      noImageKey:
-        'Image generation is not set up on the server: add GEMINI_API_KEY to the backend .env (or the backend is outdated).',
+      outdated: 'The server does not support AI images yet. Please try again later.',
+      noImageKey: 'Image generation is not set up on the server.',
       hint: 'Don’t let the AI paint text into the image – add titles afterwards as text overlays in the editor. ⬇ saves a variant as an image file. The chosen variant becomes the background image; size and aspect ratio follow “Size”.',
     },
     gallery: {
@@ -1662,7 +1650,7 @@ const messages = {
       confirmDelete: 'Click again: delete the image from the server for good',
       confirmShort: 'Delete?',
       failed: 'The gallery could not be loaded.',
-      outdated: 'The backend does not support the gallery yet (outdated). Please redeploy it.',
+      outdated: 'The server does not support the gallery yet. Please try again later.',
       hint: 'Click an image to use it as background. Click a video (▶) to insert it into the list as a clip. ✍ takes over the prompt, ⬇ downloads, 🗑 deletes the image from the server for good (second click confirms).',
     },
     projects: {
@@ -1685,9 +1673,8 @@ const messages = {
       none: 'No saved projects yet.',
       empty: 'No videos – nothing to save.',
       uploadsPending: 'Please wait until all videos are uploaded.',
-      outdated:
-        'The server backend is outdated and does not support projects yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
-      hint: 'Saves videos, from/to, selection, texts, shapes, images, music, audio fade, transitions and output format on the server. Undo history starts fresh after opening.',
+      outdated: 'The server does not support projects yet. Please try again later.',
+      hint: 'Saves videos, from/to, selection, texts, shapes, images, music, audio fade, transitions and output format on the server. Undo history starts fresh after opening. Projects belong to this browser: on another device or after deleting cookies they can no longer be reached.',
       progress: {
         saving: 'Saving project …',
         reupload: 'Uploading {n} video(s) again …',
@@ -2094,11 +2081,9 @@ const messages = {
         'Switches the action to “Remove” and adds the ranges to the segment list (can be undone). Then “Cut”.',
       applied: '{n} ranges added. Apply them with “Cut”.',
       noAudio: 'This video has no audio track.',
-      noWhisper:
-        'Speech recognition is not set up on the server yet (whisper.cpp / WHISPER_MODEL).',
-      noClaude: 'Claude is not set up on the server yet (ANTHROPIC_API_KEY in the backend .env).',
-      outdated:
-        'The server backend is outdated and does not know the AI features yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+      noWhisper: 'Speech recognition is not set up on the server yet.',
+      noClaude: 'This AI feature is not set up on the server yet.',
+      outdated: 'The server does not know the AI features yet. Please try again later.',
     },
     videoSpeed: {
       title: 'Speed',
@@ -2185,33 +2170,30 @@ const messages = {
     errors: {
       notVideo: 'Please choose a video file.',
       cropUnsupported:
-        'The server backend is outdated and does not support cropping yet. Please update the backend (deploy/deploy.sh without SKIP_API) or disable the crop.',
+        'The server does not support cropping yet. Please try again later or disable the crop.',
       appendUnsupported:
-        'The server backend is outdated and cannot join videos yet. Please update the backend (deploy/deploy.sh without SKIP_API) or remove the appended videos.',
+        'The server cannot join videos yet. Please try again later or remove the appended videos.',
       formatUnsupported:
-        'The server backend is outdated and does not know the selected output format yet. Please update the backend (deploy/deploy.sh without SKIP_API) or set the format to “Original”.',
+        'The server does not know the selected output format yet. Please try again later or set the format to “Original”.',
       musicUnsupported:
-        'The server backend is outdated and cannot add background music yet. Please update the backend (deploy/deploy.sh without SKIP_API) or remove the music.',
+        'The server cannot add background music yet. Please try again later or remove the music.',
       audioFadeUnsupported:
-        'The server backend is outdated and cannot fade the audio yet. Please update the backend (deploy/deploy.sh without SKIP_API) or switch off “Fade audio in and out”.',
-      mediaUnsupported:
-        'The server backend is outdated and cannot store videos yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+        'The server cannot fade the audio yet. Please try again later or switch off “Fade audio in and out”.',
+      mediaUnsupported: 'The server cannot store videos yet. Please try again later.',
       speedUnsupported:
-        'The server backend is outdated and cannot change the speed of a video yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+        'The server cannot change the speed of a video yet. Please try again later.',
       muteUnsupported:
-        'The server backend is outdated and cannot mute videos yet. Please update the backend (deploy/deploy.sh without SKIP_API) or turn off “Mute”.',
+        'The server cannot mute videos yet. Please try again later or turn off “Mute”.',
       previewUnsupported:
-        'The server backend is outdated and cannot create a join preview yet. Please update the backend (deploy/deploy.sh without SKIP_API) or join directly.',
-      textUnsupported:
-        'The server backend is outdated and cannot burn in text yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
-      graphicsUnsupported:
-        'The server backend is outdated and cannot burn in shapes/emojis yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+        'The server cannot create a join preview yet. Please try again later or join directly.',
+      textUnsupported: 'The server cannot burn in text yet. Please try again later.',
+      graphicsUnsupported: 'The server cannot burn in shapes/emojis yet. Please try again later.',
       animationsUnsupported:
-        'The server backend is outdated and does not know the new animations and speeds below 0.25× yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+        'The server does not know the new animations and speeds below 0.25× yet. Please try again later.',
       animSpeedUnsupported:
-        'The server backend is outdated and does not know animation speed yet. Please update the backend (deploy/deploy.sh without SKIP_API) or set the speed to 1×.',
+        'The server does not know animation speed yet. Please try again later or set the speed to 1×.',
       graphicMotionUnsupported:
-        'The server backend is outdated and cannot burn in “Pop” or continuous animations of shapes/emojis/images yet. Please update the backend (deploy/deploy.sh without SKIP_API) or turn these animations off.',
+        'The server cannot burn in “Pop” or continuous animations of shapes/emojis/images yet. Please try again later or turn these animations off.',
       imageTooLarge:
         'An image is too large to burn in (max. 16 MB as PNG). Please make it smaller or crop it.',
     },
@@ -2230,7 +2212,7 @@ const messages = {
       prepareFailed: 'The preview could not be prepared.',
       retry: 'Try again',
       unsupported:
-        'The server backend is outdated and cannot create preview, waveform and filmstrip yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+        'The server cannot create preview, waveform and filmstrip yet. Please try again later.',
       ready: 'Ready',
       remove: 'Remove',
       removeNamed: 'Remove {name}',
@@ -2252,10 +2234,9 @@ const messages = {
       showImageNamed: 'Show {name} large',
       closeImage: 'Close',
       imageUnsupported:
-        'The server backend is outdated and does not accept images yet. Please update the backend (deploy/deploy.sh without SKIP_API). “+ Image” still inserts images in the browser only.',
+        'The server does not accept images yet. Please try again later. “+ Image” still inserts images in the browser only.',
       imageLoadFailed: 'The image could not be loaded.',
-      audioUnsupported:
-        'The server backend is outdated and does not accept audio files yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+      audioUnsupported: 'The server does not accept audio files yet. Please try again later.',
       inUse: 'This file is used in the timeline. Please delete its clips first.',
       rejected: 'Neither video, audio nor image (JPEG, PNG, WebP), skipped: {names}',
       generatedUnsaved:
@@ -2462,19 +2443,18 @@ const messages = {
         added: '“{name}” is at the playhead and in the media list.',
         addedPoolOnly: '“{name}” is in the media list (no room at the playhead).',
         usage: '{used} of {max} used',
-        hint: 'The MP3s stay on the server permanently, even after reloading, restarts and deploys, until you delete them.',
+        hint: 'The MP3s stay on the server permanently, even after reloading the page, until you delete them. The audio folder belongs to this browser.',
         failed: 'The audio folder is not reachable right now.',
         playFailed: 'The MP3 cannot be played.',
-        outdated:
-          'The backend does not know the audio folder yet (outdated). Please redeploy the backend.',
+        outdated: 'The server does not know the audio folder yet. Please try again later.',
       },
       voiceOver: {
         open: '🗣 AI voice-over',
         openHint: 'Speak a text with an AI voice (ElevenLabs) and insert it at the playhead',
         title: 'AI voice-over',
-        outdated: 'The backend does not know the AI voice-over yet. Please redeploy the backend.',
+        outdated: 'The server does not know the AI voice-over yet. Please try again later.',
         noKey:
-          'ElevenLabs is not set up yet: add ELEVENLABS_API_KEY to /opt/video-cutter-server/.env and restart the server (pm2 restart video-cutter-api --update-env). Writing and translating the text already works.',
+          'The AI voice-over is not set up on the server yet. Writing and translating the text already works.',
         language: 'Language',
         writeOpen: 'Let Claude write the text',
         idea: 'What should it be about?',
@@ -2772,8 +2752,7 @@ const messages = {
         result: '≈ {bpm} BPM · {n} beats',
         none: 'No steady beat was found in this sound.',
         sourceGone: 'The clip with the detected beat is no longer on the timeline.',
-        outdated:
-          'The backend does not support beat detection yet (outdated). Please redeploy the backend.',
+        outdated: 'The server does not support beat detection yet. Please try again later.',
         grid: 'Grid',
         grids: {
           half: 'Half beats',
@@ -2847,9 +2826,8 @@ const messages = {
     timelinePreview: {
       empty: 'Put a clip on the timeline and the preview appears here.',
       rendering: 'Rendering the preview on the server …',
-      unsupported:
-        'The backend does not know the new editor’s preview yet (outdated). Please redeploy the backend.',
-      browser: 'This browser cannot play the preview (H.264/AAC via MSE missing).',
+      unsupported: 'The server does not know the new editor’s preview yet. Please try again later.',
+      browser: 'The preview is not available on this device. Cutting and exporting still work.',
       play: 'Play',
       pause: 'Pause',
       toStart: 'To the start',
@@ -2867,7 +2845,7 @@ const messages = {
         'Master volume: applies after mixing all tracks, to the preview and the exported file (100 % = unchanged).',
       fullTitle:
         'Render the preview at the size of the exported file from the original videos (picture quality like export “High”). Rendering takes noticeably longer; switched off, the fast preview with at most 540 px height is used.',
-      fullUnsupported: 'Backend outdated: full resolution not available.',
+      fullUnsupported: 'Full resolution is not available on the server.',
       nudge: {
         label: 'Move the playhead precisely',
         backTitle: 'Move the playhead back {ms} ms (only while paused)',
@@ -2894,9 +2872,9 @@ const messages = {
       hint: 'Anyone with this link can watch and download the video without signing in. You can delete the link again under “Shared videos” in the sidebar.',
       empty: 'Nothing shared yet. After an export, choose “Share link” in the dialog.',
       listHint:
-        'Shared videos stay on the server until you delete them. Deleting makes the link invalid immediately.',
+        'Shared videos stay on the server until you delete them. Deleting makes the link invalid immediately. The list belongs to this browser.',
       failed: 'Sharing is not possible right now.',
-      outdated: 'The backend does not know sharing yet (outdated). Please redeploy the backend.',
+      outdated: 'The server does not know sharing yet. Please try again later.',
     },
     timelineExport: {
       chapters:
@@ -2924,7 +2902,7 @@ const messages = {
       saving: 'Saving …',
       saved: 'The video has been saved.',
       saveFailed: 'Saving failed ({reason}). Please export the video again.',
-      normalize: 'Normalise loudness',
+      normalize: 'Normalize loudness',
       normalizeHint:
         'Brings the finished audio to a uniform loudness (EBU R128, −16 LUFS). Applies to the export only, not the preview.',
       lossless: {
@@ -2945,10 +2923,9 @@ const messages = {
           format: 'Not possible: the project format differs from the size of the video.',
         },
         missed:
-          'The backend does not know lossless export yet (outdated). The video was re-encoded in high quality.',
+          'The server does not know lossless export yet. The video was re-encoded in high quality.',
       },
-      unsupported:
-        'The backend does not know the new editor’s export yet (outdated). Please redeploy the backend.',
+      unsupported: 'The server does not know the new editor’s export yet. Please try again later.',
     },
     timelineQuality: {
       title: 'Quality check',
@@ -2957,7 +2934,7 @@ const messages = {
       measuring: 'Measuring the sound …',
       loudnessSummary: 'Sound: {lufs} LUFS overall · peak {peak} dBFS · range {range} LU',
       unsupported:
-        'The backend does not know the sound measurement yet (outdated). Only picture and texts were checked.',
+        'The server does not know the sound measurement yet. Only picture and texts were checked.',
       failed: 'The sound could not be measured: {error}',
       retry: 'Measure again',
       jump: 'Show',
@@ -2965,11 +2942,11 @@ const messages = {
       severity: { warn: 'Warning', info: 'Note' },
       kinds: {
         loudnessLow:
-          'The sound is quiet overall ({lufs} LUFS, usual is −16 to −14). Tip: turn on “Normalise loudness”.',
+          'The sound is quiet overall ({lufs} LUFS, usual is −16 to −14). Tip: turn on “Normalize loudness”.',
         loudnessHigh:
-          'The sound is very loud overall ({lufs} LUFS, usual is −16 to −14). Tip: turn on “Normalise loudness”.',
+          'The sound is very loud overall ({lufs} LUFS, usual is −16 to −14). Tip: turn on “Normalize loudness”.',
         clipping:
-          'Clipping: the peak reaches {db} dBFS, which sounds distorted. Lower the clip volume or normalise.',
+          'Clipping: the peak reaches {db} dBFS, which sounds distorted. Lower the clip volume or normalize.',
         noAudio: 'The film has no audible sound.',
         silence: '{s} s of silence.',
         quiet: '{s} s clearly quieter than the rest (about {lu} LU below the overall loudness).',
@@ -3031,12 +3008,11 @@ const messages = {
       renameLabel: 'New project name',
       renameSave: 'Apply',
       renamed: 'Renamed to “{name}”.',
-      renameOutdated:
-        'The server backend is outdated and cannot rename projects yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
+      renameOutdated: 'The server cannot rename projects yet. Please try again later.',
       busy: 'Please wait …',
       outdated:
-        'The server backend is outdated and does not support projects of the new editor yet. Please update the backend (deploy/deploy.sh without SKIP_API).',
-      hint: 'Saves videos, tracks, clips, texts, shapes, your own images and the project format on the server. Undo history starts fresh after opening.',
+        'The server does not support projects of the new editor yet. Please try again later.',
+      hint: 'Saves videos, tracks, clips, texts, shapes, your own images and the project format on the server. Undo history starts fresh after opening. Projects belong to this browser: on another device or after deleting cookies they can no longer be reached.',
       progress: {
         saving: 'Saving project …',
         files: 'Transferring images ({i}/{n}) …',
