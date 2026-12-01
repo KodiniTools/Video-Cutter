@@ -56,6 +56,22 @@ describe('Settings-Store (Theme/Sprache, synchron mit der SSI-Navigation)', () =
     }
   })
 
+  it('meldet die Startsprache einmal per locale-changed (globaler Footer, Chat-Assistent)', () => {
+    window.history.replaceState(null, '', '/video-cutter/?lang=en')
+    const seen: (string | undefined)[] = []
+    const listener = (e: Event) => seen.push((e as CustomEvent<{ locale?: string }>).detail?.locale)
+    window.addEventListener('locale-changed', listener)
+    try {
+      store = useSettingsStore()
+      expect(seen).toEqual(['en'])
+      expect(localStorage.getItem('locale')).toBe('en')
+      expect(store.locale).toBe('en')
+    } finally {
+      window.removeEventListener('locale-changed', listener)
+      window.history.replaceState(null, '', '/')
+    }
+  })
+
   it('übernimmt gespeicherte Einstellungen und schaltet vue-i18n um', () => {
     localStorage.setItem('theme', 'dark')
     localStorage.setItem('locale', 'en')
