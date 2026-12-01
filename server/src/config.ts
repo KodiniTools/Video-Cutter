@@ -128,6 +128,14 @@ export const config = {
   maxAudioLibraryTotalBytes: num('MAX_AUDIO_LIBRARY_TOTAL_MB', 5 * 1024) * 1024 * 1024,
 
   /**
+   * Standbild-Ordner: Screenshots aus der Timeline als PNG (dauerhaft,
+   * außerhalb des Backend-Ordners wie Projekte und Galerie).
+   */
+  snapshotsDir: process.env.SNAPSHOTS_DIR ?? path.join(os.homedir(), '.video-cutter', 'snapshots'),
+  /** Obergrenze für alle Standbilder zusammen. */
+  maxSnapshotsTotalBytes: num('MAX_SNAPSHOTS_TOTAL_MB', 5 * 1024) * 1024 * 1024,
+
+  /**
    * Geteilte Videos (per geheimem Link abrufbar): dauerhaft, außerhalb des
    * Backend-Ordners wie Projekte und Galerie.
    */

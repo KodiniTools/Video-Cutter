@@ -17,6 +17,8 @@ export const ERROR_TEXT_EN: Readonly<Record<string, string>> = {
   'Interner Serverfehler.': 'Internal server error.',
   'Anzahl der Übergänge passt nicht zur Anzahl der Clips.':
     'The number of transitions does not match the number of clips.',
+  'Der Standbild-Ordner ist voll. Bitte nicht mehr benötigte Bilder löschen.':
+    'The snapshot folder is full. Please delete images you no longer need.',
   'Der Ton-Ordner ist voll. Bitte nicht mehr benötigte Dateien löschen.':
     'The audio folder is full. Please delete files you no longer need.',
   'Zeitlimit überschritten.': 'Time limit exceeded.',
@@ -183,6 +185,7 @@ export const ERROR_TEXT_EN: Readonly<Record<string, string>> = {
   'Server ausgelastet. Bitte gleich erneut versuchen.':
     'The server is busy. Please try again in a moment.',
   'Datei nicht im Ton-Ordner.': 'The file is not in the audio folder.',
+  'Bild nicht im Standbild-Ordner.': 'The image is not in the snapshot folder.',
   'Nur Video- (bzw. für Musik Audio-)Dateien werden akzeptiert.':
     'Only video files (and audio files for music) are accepted.',
   'Ungültige Liste gespeicherter Videos.': 'Invalid list of stored videos.',

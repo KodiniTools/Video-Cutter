@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AiInspector from '@/components/timeline/AiInspector.vue'
 import AudioFolder from '@/components/timeline/AudioFolder.vue'
+import SnapshotFolder from '@/components/timeline/SnapshotFolder.vue'
 import BeatPanel from '@/components/timeline/BeatPanel.vue'
 import ClipInspector from '@/components/timeline/ClipInspector.vue'
 import ClipNudge from '@/components/timeline/ClipNudge.vue'
@@ -102,6 +103,7 @@ function openProjects(): void {
       <div class="side">
         <MediaPool />
         <AudioFolder />
+        <SnapshotFolder />
         <SharedVideos />
         <ClipNudge />
         <ClipInspector />
