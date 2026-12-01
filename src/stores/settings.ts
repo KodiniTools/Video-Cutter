@@ -228,6 +228,15 @@ export const useSettingsStore = defineStore('settings', () => {
   // Auto-start listening
   startListening()
 
+  // Startsprache einmal melden: Der per SSI eingebundene globale Footer (und der
+  // Chat-Assistent darin) liest die Sprache nur beim Laden der Seite aus
+  // localStorage – beim ersten Aufruf mit ?lang=en also noch Deutsch. Das Event
+  // zieht beide nach; der eigene Listener oben ignoriert es, weil die Sprache
+  // bereits gilt.
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('locale-changed', { detail: { locale: locale.value } }))
+  }
+
   function toggleTheme() {
     theme.value = theme.value === 'light' ? 'dark' : 'light'
   }
