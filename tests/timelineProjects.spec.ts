@@ -87,7 +87,6 @@ vi.mock('@/lib/imageAssets', () => ({
 
 const {
   useTimelineProjectStore,
-  TIMELINE_PROJECT_EMPTY,
   TIMELINE_PROJECT_INVALID,
   TIMELINE_PROJECT_MEDIA_GONE,
   TIMELINE_PROJECT_UPLOADS_PENDING,
@@ -318,7 +317,6 @@ describe('timelineProjects-Store', () => {
   it('speichert Dokument, Videos und Bild-Originale; lädt fehlende Dateien hoch', async () => {
     const store = useTimelineProjectStore()
     const timeline = useTimelineStore()
-    await expect(store.save('Film')).rejects.toThrow(TIMELINE_PROJECT_EMPTY)
     const { imageId } = fill()
     expect(store.dirty).toBe(true)
     const hash = hashOfName('foto.png')
@@ -614,6 +612,23 @@ describe('automatisches Speichern', () => {
     // Ohne weitere Änderung passiert nichts mehr.
     await tick(3 * AUTOSAVE_DELAY_MS)
     expect(saveProject).toHaveBeenCalledTimes(1)
+  })
+
+  it('leeres Projekt: erst benennen und speichern, danach füllt es sich von selbst', async () => {
+    const store = useTimelineProjectStore()
+    const timeline = useTimelineStore()
+    expect(store.hasContent).toBe(false)
+    saveProject.mockResolvedValue({ project: summary(), missingAssets: [] })
+    await store.save('Neu')
+    const first = saveProject.mock.calls[0][0] as SaveRequest
+    expect(first).toMatchObject({ id: undefined, name: 'Neu', media: [] })
+    expect(store.current?.id).toBe('p1')
+    expect(store.dirty).toBe(false)
+    timeline.addText({ text: 'eins' }, secondsToTime(1))
+    expect(store.dirty).toBe(true)
+    await tick()
+    expect(saveProject).toHaveBeenCalledTimes(2)
+    expect(saveProject.mock.calls[1][0]).toMatchObject({ id: 'p1' })
   })
 
   it('neues Projekt, abgeschaltet oder beim Öffnen unvollständig: speichert nicht von selbst', async () => {

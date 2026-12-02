@@ -48,7 +48,7 @@ const editing = ref<{ id: string; name: string } | null>(null)
 const renameInput = ref<HTMLInputElement[] | HTMLInputElement | null>(null)
 
 const locked = computed(() => busy.value !== null)
-const canSave = computed(() => hasContent.value && !locked.value && name.value.trim().length > 0)
+const canSave = computed(() => !locked.value && name.value.trim().length > 0)
 
 /** Vorschlag: Name des geöffneten Projekts, sonst der des ersten Videos ohne Endung. */
 function suggestName(): string {
@@ -245,7 +245,7 @@ function formatSize(bytes: number): string {
           class="input"
           type="text"
           maxlength="120"
-          :disabled="locked || !hasContent"
+          :disabled="locked"
           data-testid="project-name"
         />
         <div class="save-actions">
@@ -287,7 +287,9 @@ function formatSize(bytes: number): string {
             {{ t('projects.cancel') }}
           </button>
         </div>
-        <p v-if="!hasContent" class="hint">{{ t('timelineProjects.empty') }}</p>
+        <p v-if="!hasContent && !current" class="hint" data-testid="project-empty-hint">
+          {{ t('timelineProjects.empty') }}
+        </p>
         <p v-else-if="current" class="hint" data-testid="project-current">
           {{ t('projects.currentInfo', { name: current.name, time: formatDate(current.savedAt) }) }}
           <template v-if="dirty"> · {{ t('timelineProjects.unsaved') }}</template>
