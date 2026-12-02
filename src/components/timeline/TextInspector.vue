@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RangeSpinner from './RangeSpinner.vue'
 import FontSelect from '@/components/FontSelect.vue'
@@ -28,6 +28,14 @@ import { useTextDefaultStore } from '@/stores/textDefault'
 import { matchesTextDefault, textDefaultPatches } from '@/timeline/textDefault'
 import OverlayKeys from './OverlayKeys.vue'
 import { graphicMotionAt, withGraphicChange } from '@/timeline/graphicKeys'
+import {
+  charCount,
+  charIndex,
+  colorPieces,
+  parseColorSpans,
+  shiftColorSpans,
+  withColorSpan,
+} from '@/timeline/textColors'
 
 /**
  * Einstellungen des markierten Text-Clips. Jede Änderung geht ins Dokument,
@@ -125,7 +133,56 @@ function onText(e: Event): void {
   const lines = el.value.split('\n')
   // Mehr Zeilen nähme der Server nicht an.
   if (lines.length > MAX_TEXT_LINES) el.value = lines.slice(0, MAX_TEXT_LINES).join('\n')
-  edit({ text: el.value })
+  // Farbige Abschnitte wandern mit dem Text mit (nur wenn es welche gibt).
+  const moved =
+    spans.value.length > 0 ? { colorSpans: shiftColorSpans(text.value, el.value, spans.value) } : {}
+  edit({ text: el.value, ...moved })
+  readSelection()
+}
+
+// --- Farben für markierte Textteile -----------------------------------------
+
+/** Eigene Farben für Teile des Textes (Zeichen-Positionen, siehe textColors.ts). */
+const spans = computed(() => parseColorSpans(clip.value?.data.colorSpans, charCount(text.value)))
+const pieces = computed(() => colorPieces(text.value, spans.value))
+const textarea = ref<HTMLTextAreaElement | null>(null)
+/** Markierung im Textfeld in Zeichen; leer = nichts markiert. */
+const selection = ref<{ from: number; to: number } | null>(null)
+/** Zuletzt gewählte Farbe für Markierungen. */
+const spanColor = ref('#ffcc00')
+
+function readSelection(): void {
+  const el = textarea.value
+  if (!el) return
+  const from = charIndex(el.value, Math.min(el.selectionStart, el.selectionEnd))
+  const to = charIndex(el.value, Math.max(el.selectionStart, el.selectionEnd))
+  selection.value = to > from ? { from, to } : null
+}
+
+watch(
+  () => clip.value?.id,
+  () => (selection.value = null),
+)
+
+/** Markierten Text färben (`null` = wieder Textfarbe); ein Rückgängig-Schritt. */
+function colorSelection(color: string | null): void {
+  const sel = selection.value
+  if (!sel) return
+  const next = withColorSpan(spans.value, charCount(text.value), sel.from, sel.to, color)
+  set({ colorSpans: next })
+  // Markierung wieder zeigen, damit man sieht, was gefärbt wurde.
+  const el = textarea.value
+  if (el) {
+    const start = Array.from(el.value).slice(0, sel.from).join('').length
+    const end = Array.from(el.value).slice(0, sel.to).join('').length
+    el.focus()
+    el.setSelectionRange(start, end)
+  }
+}
+
+function pickSpanColor(e: Event): void {
+  spanColor.value = value(e)
+  colorSelection(spanColor.value)
 }
 
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v))
@@ -182,14 +239,64 @@ onBeforeUnmount(commit)
     <label class="field">
       <span>{{ t('text.content') }}</span>
       <textarea
+        ref="textarea"
         rows="3"
         :maxlength="MAX_TEXT_LENGTH"
         :value="text"
         data-testid="text-content"
         @input="onText"
         @change="commit"
+        @select="readSelection"
+        @keyup="readSelection"
+        @mouseup="readSelection"
       ></textarea>
     </label>
+    <div class="spans" data-testid="text-spans">
+      <div class="presets">
+        <label class="field color">
+          <span>{{ t('text.spanColor') }}</span>
+          <input
+            type="color"
+            :value="spanColor"
+            :disabled="!selection"
+            data-testid="text-span-color"
+            @change="pickSpanColor"
+          />
+        </label>
+        <button
+          type="button"
+          :disabled="!selection"
+          data-testid="text-span-apply"
+          @mousedown.prevent
+          @click="colorSelection(spanColor)"
+        >
+          <span class="swatch" :style="{ background: spanColor }" aria-hidden="true"></span>
+          {{ t('text.spanApply') }}
+        </button>
+        <button
+          type="button"
+          :disabled="!selection || spans.length === 0"
+          data-testid="text-span-clear"
+          @mousedown.prevent
+          @click="colorSelection(null)"
+        >
+          {{ t('text.spanClear') }}
+        </button>
+      </div>
+      <p
+        v-if="spans.length > 0"
+        class="span-preview"
+        :aria-label="t('text.spanPreview')"
+        :title="t('text.spanPreview')"
+        :style="{ color }"
+        data-testid="text-span-preview"
+      >
+        <span v-for="(p, i) in pieces" :key="i" :style="p.color ? { color: p.color } : undefined">{{
+          p.text
+        }}</span>
+      </p>
+      <p class="hint">{{ t('text.spanHint') }}</p>
+    </div>
     <div class="row">
       <div class="field">
         <span :id="fontLabelId">{{ t('text.font') }}</span>
@@ -507,6 +614,38 @@ input:focus-visible,
 button:focus-visible {
   outline: none;
   box-shadow: var(--ds-focus-ring);
+}
+.spans {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+.spans .presets {
+  align-items: flex-end;
+}
+.presets button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.swatch {
+  width: 12px;
+  height: 12px;
+  border: 1px solid var(--ds-border);
+  border-radius: 3px;
+}
+input[type='color']:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+/* Dunkler Grund wie meist im Video, damit helle Textfarben lesbar sind. */
+.span-preview {
+  margin: 0;
+  padding: var(--ds-space-2);
+  border-radius: var(--ds-radius-md);
+  background: #202020;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .default {
   display: flex;

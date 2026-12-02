@@ -271,6 +271,7 @@ export const ERROR_TEXT_EN: Readonly<Record<string, string>> = {
 /** Meldungen mit veränderlichen Teilen: `{0}`, `{1}` … stehen für die Gruppen des Musters. */
 export const ERROR_PATTERNS_EN: ReadonlyArray<readonly [RegExp, string]> = [
   [/^Upload-Fehler: (.*?)$/s, 'Upload error: {0}'],
+  [/^Ungültige Textfarben \((.*?)\)\.$/s, 'Invalid text colours ({0}).'],
   [/^Unbekannter Füllmodus: (.*?)$/s, 'Unknown fill mode: {0}'],
   [
     /^FFmpeg konnte nicht gestartet werden: (.*?)$/s,

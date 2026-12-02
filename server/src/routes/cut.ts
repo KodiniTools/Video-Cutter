@@ -121,6 +121,7 @@ export const SERVER_FEATURES = [
   'timelineLoopSpeed',
   'timelineTextOpacity',
   'timelineTextSpacing',
+  'timelineTextColors',
   'timelineClipFadeOut',
   'timelineRender',
   'timelineNormalize',
