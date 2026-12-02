@@ -292,3 +292,98 @@ describe('Deckkraft und Buchstabenabstand', () => {
     }
   })
 })
+
+describe('eigene Farben für Teile des Textes', () => {
+  const red = '&H0000FF&'
+  const white = '&HFFFFFF&'
+
+  it('fehlende oder leere Angaben ändern nichts (ältere Projekte)', () => {
+    const [o] = parseTextOverlays([{ ...base, colorSpans: [] }], 10)
+    expect(o).not.toHaveProperty('colorSpans')
+    const [n] = parseTextOverlays([{ ...base, colorSpans: null }], 10)
+    expect(n).not.toHaveProperty('colorSpans')
+    const plain = buildAss([overlay({ text: 'A\nB' })], 1920, 1080)
+    expect(buildAss([overlay({ text: 'A\nB', colorSpans: [] })], 1920, 1080)).toBe(plain)
+  })
+
+  it('übernimmt Abschnitte, begrenzt sie auf den Text und lässt die Textfarbe weg', () => {
+    const [o] = parseTextOverlays(
+      [
+        {
+          ...base,
+          text: 'dok u njima teče rijeka.',
+          colorSpans: [
+            { from: 12, to: 99, color: '#FF0000' },
+            { from: 0, to: 3, color: '#ffffff' },
+          ],
+        },
+      ],
+      10,
+    )
+    expect(o.colorSpans).toEqual([{ from: 12, to: 24, color: '#ff0000' }])
+  })
+
+  it('lehnt Unsinn ab', () => {
+    const bad = (colorSpans: unknown) => () => parseTextOverlays([{ ...base, colorSpans }], 10)
+    expect(bad('rot')).toThrow(ValidationError)
+    expect(bad([{ from: 0, to: 2, color: 'red' }])).toThrow(ValidationError)
+    expect(bad([{ from: 0.5, to: 2, color: '#ff0000' }])).toThrow(ValidationError)
+    expect(bad(new Array(101).fill({ from: 0, to: 1, color: '#ff0000' }))).toThrow(ValidationError)
+  })
+
+  it('zählt Zeichen im gesendeten Text, auch wenn die Bereinigung Zeichen entfernt', () => {
+    // Leerzeichen am Zeilenende und Leerzeilen am Anfang entfallen beim Bereinigen.
+    const [o] = parseTextOverlays(
+      [{ ...base, text: '\nAB  \nCD', colorSpans: [{ from: 6, to: 8, color: '#00ff00' }] }],
+      10,
+    )
+    expect(o.text).toBe('AB\nCD')
+    expect(o.colorSpans).toEqual([{ from: 3, to: 5, color: '#00ff00' }])
+    // Codepunkte: Emoji zählt als ein Zeichen.
+    const [e] = parseTextOverlays(
+      [{ ...base, text: '🔥 heiß', colorSpans: [{ from: 2, to: 6, color: '#ff0000' }] }],
+      10,
+    )
+    expect(e.colorSpans).toEqual([{ from: 2, to: 6, color: '#ff0000' }])
+  })
+
+  it('schreibt \\c nur beim Farbwechsel, auch mit Buchstabenabstand', () => {
+    const o = overlay({ text: 'ab cd', colorSpans: [{ from: 3, to: 5, color: '#ff0000' }] })
+    const [line] = buildAssLines(o, 1920, 1080)
+    expect(line.endsWith(`}ab {\\c${red}}cd`)).toBe(true)
+    const mid = overlay({ text: 'abcd', colorSpans: [{ from: 1, to: 2, color: '#ff0000' }] })
+    expect(buildAssEvent(mid, 1920, 1080).endsWith(`a{\\c${red}}b{\\c${white}}cd`)).toBe(true)
+    const spaced = overlay({
+      text: 'ab',
+      letterSpacing: 0.25,
+      colorSpans: [{ from: 1, to: 2, color: '#ff0000' }],
+    })
+    expect(buildAssEvent(spaced, 1920, 1080).endsWith(`a{\\c${red}}{\\fsp0}b`)).toBe(true)
+  })
+
+  it('Farbe gilt über Zeilenumbrüche weiter, ohne doppelte Tags', () => {
+    const o = overlay({ text: 'a\nb', colorSpans: [{ from: 0, to: 3, color: '#ff0000' }] })
+    expect(buildAssEvent(o, 1920, 1080).endsWith(`{\\c${red}}a\\Nb`)).toBe(true)
+  })
+
+  it('Schreibmaschine und Keyframes behalten die Farben (jede Zeile)', () => {
+    const spans = [{ from: 1, to: 2, color: '#ff0000' }]
+    const typed = overlay({ text: 'abc', animation: 'typewriter', colorSpans: spans })
+    const [line] = buildAssLines(typed, 1920, 1080)
+    expect(line).toMatch(/\{\\c&H0000FF&\}\{\\1a&HFF&[^}]*\\t\([^}]*\}b\{\\c&HFFFFFF&\}/)
+    const moving = overlay({
+      text: 'abc',
+      colorSpans: spans,
+      motion: {
+        keys: [
+          { at: 0, x: 0.2, y: 0.5, scale: 1 },
+          { at: 1, x: 0.8, y: 0.5, scale: 1.5 },
+        ],
+        smooth: false,
+      },
+    })
+    const lines = buildAssEvents(moving, 1920, 1080)
+    expect(lines.length).toBeGreaterThan(1)
+    for (const l of lines) expect(l.endsWith(`a{\\c${red}}b{\\c${white}}c`)).toBe(true)
+  })
+})

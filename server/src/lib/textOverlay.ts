@@ -117,11 +117,27 @@ export interface TextOverlay {
   /** Buchstabenabstand als Anteil der Schriftgröße (−0,2–1); fehlt = 0. */
   letterSpacing?: number
   /**
+   * Eigene Farben für Teile des Textes (Zeichen `from` bis vor `to`, gezählt in
+   * Codepunkten des bereinigten Textes, Umbrüche zählen mit). Fehlt = alles in
+   * `color`. Geordnet, ohne Überlappung (siehe `parseColorSpans`).
+   */
+  colorSpans?: TextColorSpan[]
+  /**
    * Bewegung über Keyframes (Timeline-Editor): Mitte und Größe ändern sich
    * über die Zeit. Ersetzt `x`/`y`.
    */
   motion?: TextMotion
 }
+
+/** Abschnitt eines Textes mit eigener Farbe `#rrggbb`. */
+export interface TextColorSpan {
+  from: number
+  to: number
+  color: string
+}
+
+/** Höchstens so viele farbige Abschnitte je Text. */
+export const MAX_COLOR_SPANS = 100
 
 /** Keyframe eines Textes; `at` in Sekunden ab Beginn der Einblendung. */
 export interface TextKey {
@@ -215,6 +231,75 @@ export function cleanText(raw: string): string {
 }
 
 /**
+ * Farbige Abschnitte eines Textes. Sie zählen Zeichen im Text, wie ihn der
+ * Browser schickt (`raw`); `cleanText` kann Zeichen entfernen. Deshalb wird
+ * jedem Zeichen seine Farbe mitgegeben, die Bereinigung Zeichen für Zeichen
+ * nachgespielt und das Ergebnis wieder zu Abschnitten zusammengefasst.
+ * Abschnitte in der Textfarbe entfallen. Ungültige Angaben sind ein Fehler.
+ */
+export function parseColorSpans(
+  v: unknown,
+  raw: string,
+  base: string,
+  label: string,
+): TextColorSpan[] {
+  if (v === undefined || v === null) return []
+  if (!Array.isArray(v) || v.length > MAX_COLOR_SPANS)
+    throw new ValidationError(`Ungültige Textfarben (${label}).`)
+  const chars = Array.from(raw)
+  const marks: (string | null)[] = new Array(chars.length).fill(null)
+  for (const s of v) {
+    if (!isRecord(s) || !Number.isInteger(s.from) || !Number.isInteger(s.to))
+      throw new ValidationError(`Ungültige Textfarben (${label}).`)
+    const c = color(s.color, label).toLowerCase()
+    const to = Math.min(chars.length, s.to as number)
+    for (let i = Math.max(0, s.from as number); i < to; i++) marks[i] = c
+  }
+  // Bereinigung wie cleanText, aber mit Farbe je Zeichen.
+  let out: { ch: string; mark: string | null }[] = []
+  for (let i = 0; i < chars.length; i++) {
+    let ch = chars[i]
+    if (ch === '\r') {
+      if (chars[i + 1] === '\n') continue
+      ch = '\n'
+    }
+    // eslint-disable-next-line no-control-regex
+    if (/[\u0000-\u0009\u000b-\u001f\u007f]/.test(ch)) continue
+    out.push({ ch, mark: marks[i] })
+  }
+  const lines: (typeof out)[] = [[]]
+  for (const c of out) {
+    if (c.ch === '\n') lines.push([])
+    else lines[lines.length - 1].push(c)
+  }
+  out = []
+  lines.forEach((line, n) => {
+    let end = line.length
+    while (end > 0 && /\s/.test(line[end - 1].ch)) end--
+    if (n > 0) out.push({ ch: '\n', mark: null })
+    out.push(...line.slice(0, end))
+  })
+  let from = 0
+  let to = out.length
+  while (from < to && out[from].ch === '\n') from++
+  while (to > from && out[to - 1].ch === '\n') to--
+  out = out.slice(from, to)
+  // Sicherheitsnetz: weicht der Text ab, lieber ohne Farben als falsch gefärbt.
+  if (out.map((c) => c.ch).join('') !== cleanText(raw)) return []
+  const own = base.toLowerCase()
+  const spans: TextColorSpan[] = []
+  out.forEach((c, i) => {
+    if (c.mark === null || c.mark === own || c.ch === '\n') return
+    const last = spans[spans.length - 1]
+    // Über Umbrüche hinweg zusammenfassen (der Umbruch selbst hat keine Farbe).
+    const gap = last ? out.slice(last.to, i).every((g) => g.ch === '\n') : false
+    if (last && last.color === c.mark && (last.to === i || gap)) last.to = i + 1
+    else spans.push({ from: i, to: i + 1, color: c.mark })
+  })
+  return spans
+}
+
+/**
  * Validiert die Text-Liste (JSON-Array oder bereits geparst). Zeiten werden
  * auf die Videodauer begrenzt; Einträge, die danach leer sind, sind ein Fehler.
  */
@@ -251,6 +336,8 @@ export function parseTextOverlays(raw: unknown, videoDuration: number): TextOver
       throw new ValidationError(`Text ${n}: Ende muss nach dem Start liegen (im Video).`)
     }
     const animOut = parseAnimOut(item.animOut, `Ausblenden von Text ${n}`)
+    const textColor = color(item.color, `Text ${n}`)
+    const colorSpans = parseColorSpans(item.colorSpans, item.text, textColor, `Text ${n}`)
     // Optional (fehlen bei älteren Projekten und im bisherigen Editor): nur
     // abweichende Werte übernehmen, damit die ASS-Datei sonst gleich bleibt.
     const opacity =
@@ -273,7 +360,7 @@ export function parseTextOverlays(raw: unknown, videoDuration: number): TextOver
       y: clamp(num(item.y, `Position von Text ${n}`), 0, 1),
       font: parseFont(item.font, n),
       size: clamp(num(item.size, `Größe von Text ${n}`), MIN_TEXT_SIZE, MAX_TEXT_SIZE),
-      color: color(item.color, `Text ${n}`),
+      color: textColor,
       style: oneOf(item.style, TEXT_STYLES, `Stil von Text ${n}`),
       accent: color(item.accent, `Akzent von Text ${n}`),
       animation: oneOf(item.animation, TEXT_ANIMATIONS, `Animation von Text ${n}`),
@@ -286,6 +373,7 @@ export function parseTextOverlays(raw: unknown, videoDuration: number): TextOver
         : {}),
       ...(opacity < 1 ? { opacity } : {}),
       ...(letterSpacing !== 0 ? { letterSpacing } : {}),
+      ...(colorSpans.length > 0 ? { colorSpans } : {}),
     }
   })
 }
@@ -492,13 +580,18 @@ function typewriterBody(
   const hidden = o.style === 'box' ? '\\1a&HFF&' : '\\1a&HFF&\\3a&HFF&\\4a&HFF&'
   const shown = o.style === 'box' ? `\\1a${alphaHex(0, opacityOf(o))}` : alpha
   let k = 0
-  return spacedBody(chars, fsp, (ch) => {
-    const at = Math.round(k++ * step)
-    const t = at - offsetMs
-    // Zeichen 0 sofort sichtbar; danach jeweils nach `step` ms.
-    if (at === 0 || t <= 0) return escapeChar(ch)
-    return `{${hidden}\\t(${t},${t + 1},${shown})}${escapeChar(ch)}`
-  })
+  return spacedBody(
+    chars,
+    fsp,
+    (ch) => {
+      const at = Math.round(k++ * step)
+      const t = at - offsetMs
+      // Zeichen 0 sofort sichtbar; danach jeweils nach `step` ms.
+      if (at === 0 || t <= 0) return escapeChar(ch)
+      return `{${hidden}\\t(${t},${t + 1},${shown})}${escapeChar(ch)}`
+    },
+    charColors(o),
+  )
 }
 
 /** Buchstabenabstand in px für die Schriftgröße `px` (`\\fsp`, leer ohne Abstand). */
@@ -515,24 +608,54 @@ function spacingTag(o: Pick<TextOverlay, 'letterSpacing'>, px: number): string {
  * jeder Zeile `\\fsp0` und nach dem Umbruch wieder der Abstand. Ein Abstand
  * skaliert in libass mit `\\fscx` (Keyframes, Zoom) mit.
  */
-function spacedBody(chars: string[], fsp: string, piece: (ch: string) => string): string {
+function spacedBody(
+  chars: string[],
+  fsp: string,
+  piece: (ch: string) => string,
+  colors?: CharColors,
+): string {
   let out = ''
+  let cur = colors?.base
   for (let i = 0; i < chars.length; i++) {
     const ch = chars[i]
     if (ch === '\n') {
       out += fsp ? `\\N{${fsp}}` : '\\N'
       continue
     }
+    // Eigene Farbe: nur bei einem Wechsel ein `\\c` (gilt auch über Umbrüche weiter).
+    const want = colors?.at[i]
+    const tint = want !== undefined && want !== cur ? `{\\c${want}}` : ''
+    if (want !== undefined) cur = want
     const last = i + 1 === chars.length || chars[i + 1] === '\n'
-    out += (fsp && last ? '{\\fsp0}' : '') + piece(ch)
+    out += tint + (fsp && last ? '{\\fsp0}' : '') + piece(ch)
   }
   return out
 }
 
-/** Text ohne Schreibmaschine (maskiert, mit Buchstabenabstand `fsp`). */
+/** Farbe (ASS) je Zeichen des Textes; `base` ist die Textfarbe der Zeile. */
+interface CharColors {
+  base: string
+  at: string[]
+}
+
+/** Farben je Zeichen, `undefined` ohne eigene Farben (dann bleibt die Zeile wie bisher). */
+function charColors(o: Pick<TextOverlay, 'text' | 'color' | 'colorSpans'>): CharColors | undefined {
+  const spans = o.colorSpans
+  if (!spans || spans.length === 0) return undefined
+  const base = assColor(o.color)
+  const at = new Array<string>(Array.from(o.text).length).fill(base)
+  for (const s of spans) {
+    const c = assColor(s.color)
+    for (let i = Math.max(0, s.from); i < Math.min(at.length, s.to); i++) at[i] = c
+  }
+  return { base, at }
+}
+
+/** Text ohne Schreibmaschine (maskiert, mit Buchstabenabstand `fsp` und eigenen Farben). */
 function plainBody(o: TextOverlay, fsp: string): string {
-  if (!fsp) return escapeAssText(o.text)
-  return spacedBody(Array.from(o.text), fsp, escapeChar)
+  const colors = charColors(o)
+  if (!fsp && !colors) return escapeAssText(o.text)
+  return spacedBody(Array.from(o.text), fsp, escapeChar, colors)
 }
 
 /** Stand der Bewegung zur Zeit `at` (s ab Beginn): zwischen Keyframes gemischt, außen gehalten. */

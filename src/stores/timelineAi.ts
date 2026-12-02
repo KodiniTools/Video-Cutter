@@ -419,7 +419,12 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
   /** Alle Texte übersetzen und ersetzen (ein Verlaufsschritt). */
   function translateTexts(target: TranslateTarget): Promise<TranslateResult> {
     return guarded(async () => {
-      const list = textClips.value.map((c) => ({ id: c.id, text: c.data.text as string }))
+      const list = textClips.value.map((c) => ({
+        id: c.id,
+        text: c.data.text as string,
+        // Farbige Abschnitte zählen Zeichen des alten Textes: nach dem Übersetzen weg.
+        colored: Array.isArray(c.data.colorSpans) && c.data.colorSpans.length > 0,
+      }))
       if (list.length === 0) return { translated: 0, missing: 0 }
       const texts = list.map((c) => c.text)
       const r = await step('translate', () =>
@@ -432,7 +437,10 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
       )
       // Zuordnung über die ID: Inzwischen gelöschte Texte werden übergangen.
       const patches = list
-        .map((c, i) => ({ id: c.id, patch: { text: r.texts[i] } }))
+        .map((c, i) => ({
+          id: c.id,
+          patch: { text: r.texts[i], ...(c.colored ? { colorSpans: [] } : {}) },
+        }))
         .filter((p, i) => p.patch.text.trim() !== '' && p.patch.text !== list[i].text)
       if (patches.length > 0 && !timeline.updateClipsData(patches)) {
         throw new Error(localizeError('Die Texte konnten nicht ersetzt werden.'))
