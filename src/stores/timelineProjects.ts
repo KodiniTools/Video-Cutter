@@ -144,7 +144,8 @@ export const useTimelineProjectStore = defineStore('timelineProjects', () => {
    */
   async function save(name: string, asNew = false): Promise<ProjectSummary> {
     if (busy.value) throw new Error(TIMELINE_PROJECT_BUSY)
-    if (!hasContent.value) throw new Error(TIMELINE_PROJECT_EMPTY)
+    // Ein leeres Projekt darf gespeichert werden: So lässt sich ein neues
+    // Projekt zuerst benennen und danach (automatisch gespeichert) füllen.
     if (pool.items.some((i) => i.state === 'uploading')) {
       throw new Error(TIMELINE_PROJECT_UPLOADS_PENDING)
     }

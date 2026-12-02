@@ -1512,7 +1512,8 @@ const messages = {
       statusSaved: 'Alle Änderungen gespeichert',
       statusSaving: 'Wird gespeichert …',
       statusError: 'Automatisches Speichern fehlgeschlagen',
-      empty: 'Laden Sie zuerst ein Video hoch – ein leeres Projekt wird nicht gespeichert.',
+      empty:
+        'Neues Projekt: Namen eingeben und „Als Projekt speichern“ wählen. Mit „Automatisch speichern“ wird danach alles, was Sie hinzufügen, von selbst gespeichert.',
       mediaGone:
         'Mindestens ein Video liegt nicht mehr auf dem Server (nach längerer Pause aufgeräumt). Bitte das Video erneut hochladen, die Clips neu anlegen und dann speichern.',
       tooMany: 'Zu viele Dateien: Ein Projekt fasst höchstens 50 Videos und 200 Bilder.',
@@ -3036,7 +3037,8 @@ const messages = {
       statusSaved: 'All changes saved',
       statusSaving: 'Saving …',
       statusError: 'Automatic saving failed',
-      empty: 'Upload a video first – an empty project is not saved.',
+      empty:
+        'New project: enter a name and choose “Save as project”. With “Save automatically”, everything you add afterwards is saved on its own.',
       mediaGone:
         'At least one video is no longer on the server (cleaned up after a longer break). Please upload it again, recreate its clips and then save.',
       tooMany: 'Too many files: a project holds at most 50 videos and 200 images.',
