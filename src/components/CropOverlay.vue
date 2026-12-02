@@ -3,12 +3,18 @@ import { ref, watch, onBeforeUnmount } from 'vue'
 import type { CropRect } from '@/stores/videoEditor'
 import { MIN_CROP_RATIO } from '@/stores/videoEditor'
 import { containedVideoBox } from '@/lib/cropGeometry'
+import { resizeCropLocked, type CropHandle } from '@/lib/cropAspect'
 
 const props = defineProps<{
   modelValue: CropRect
   disabled?: boolean
   /** Das Video-Element, dessen sichtbare Box exakt nachgebildet wird. */
   target: HTMLVideoElement | null
+  /**
+   * Gesperrtes Verhältnis in Crop-Anteilen (Breite/Höhe). `null`/fehlend =
+   * frei (bisheriges Verhalten). Verschieben ist davon unberührt.
+   */
+  aspect?: number | null
 }>()
 
 const emit = defineEmits<{
@@ -66,7 +72,7 @@ watch(
 
 onBeforeUnmount(detach)
 
-type Handle = 'n' | 's' | 'e' | 'w' | 'nw' | 'ne' | 'sw' | 'se'
+type Handle = CropHandle
 type DragMode = 'move' | Handle | null
 
 const dragMode = ref<DragMode>(null)
@@ -97,6 +103,9 @@ function applyDrag(mode: Exclude<DragMode, null>, dx: number, dy: number): CropR
     const y = clamp01(Math.min(s.y + dy, 1 - s.height))
     return { x, y, width: s.width, height: s.height }
   }
+
+  const ratio = props.aspect
+  if (ratio && ratio > 0) return resizeCropLocked(s, mode, dx, dy, ratio, MIN_CROP_RATIO)
 
   let { x, y, width, height } = s
 

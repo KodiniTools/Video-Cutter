@@ -1,6 +1,12 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { clamp, type TrimMode } from '@/lib/ffmpegCommand'
+import {
+  cropFractionRatio,
+  fitCropToRatio,
+  isCropAspectId,
+  type CropAspectId,
+} from '@/lib/cropAspect'
 
 /** 'keep' = Auswahl behalten, 'remove' = Auswahl entfernen (Rest zusammenfügen). */
 export type CutOperation = 'keep' | 'remove'
@@ -84,6 +90,11 @@ export const useVideoEditorStore = defineStore('videoEditor', () => {
   const segments = ref<Segment[]>([])
   /** Räumlicher Bildausschnitt. `null` = kein Zuschneiden (volles Bild). */
   const crop = ref<CropRect | null>(null)
+  /**
+   * Seitenverhältnis-Vorgabe des Bildausschnitts ('free' = frei). Einstellung
+   * ohne Undo; der Ausschnitt selbst bleibt der Undo-Zustand.
+   */
+  const cropAspect = ref<CropAspectId>('free')
   /** Ausgabeformat (Einstellung, kein Undo). */
   const outputAspect = ref<OutputAspect>('auto')
   const outputFill = ref<OutputFill>('pad')
@@ -116,6 +127,13 @@ export const useVideoEditorStore = defineStore('videoEditor', () => {
   const hasCrop = computed(() => crop.value !== null)
   /** Hintergrundmusik gewählt? (erzwingt Re-Encode.) */
   const hasMusic = computed(() => music.value !== null)
+  /**
+   * Gesperrtes Verhältnis in Crop-ANTEILEN (Breite/Höhe) oder `null` (frei
+   * bzw. Auflösung noch unbekannt – dann verhält sich der Ausschnitt frei).
+   */
+  const cropAspectRatio = computed(() =>
+    cropFractionRatio(cropAspect.value, videoWidth.value, videoHeight.value),
+  )
   /** Ausgewählte Auflösung in Pixeln, falls die Quellauflösung bekannt ist. */
   const cropPixelSize = computed(() => {
     if (!crop.value || !videoWidth.value || !videoHeight.value) return null
@@ -183,6 +201,7 @@ export const useVideoEditorStore = defineStore('videoEditor', () => {
     currentTime.value = 0
     segments.value = []
     crop.value = null
+    cropAspect.value = 'free'
     loadSeq.value++
   }
 
@@ -261,12 +280,26 @@ export const useVideoEditorStore = defineStore('videoEditor', () => {
 
   /** Aktiviert das Zuschneiden mit einem zentrierten Standardausschnitt. */
   function enableCrop(): void {
-    crop.value = { ...DEFAULT_CROP }
+    const ratio = cropAspectRatio.value
+    crop.value = ratio ? clampCrop(fitCropToRatio(null, ratio)) : { ...DEFAULT_CROP }
   }
 
-  /** Deaktiviert das Zuschneiden (volles Bild). */
+  /** Deaktiviert das Zuschneiden (volles Bild) und stellt das Verhältnis auf „Frei“. */
   function clearCrop(): void {
     crop.value = null
+    cropAspect.value = 'free'
+  }
+
+  /**
+   * Wählt eine Seitenverhältnis-Vorgabe. Bei aktivem Ausschnitt und bekannter
+   * Auflösung wird er auf den größtmöglichen Ausschnitt mit diesem Verhältnis
+   * gesetzt (zentriert auf die bisherige Mitte). „Frei“ lässt ihn unverändert.
+   */
+  function setCropAspect(id: CropAspectId): void {
+    if (!isCropAspectId(id)) return
+    cropAspect.value = id
+    const ratio = cropAspectRatio.value
+    if (crop.value && ratio) crop.value = clampCrop(fitCropToRatio(crop.value, ratio))
   }
 
   /** Schaltet das Zuschneiden ein/aus (Toolbar-Button). */
@@ -365,6 +398,7 @@ export const useVideoEditorStore = defineStore('videoEditor', () => {
     error.value = ''
     segments.value = []
     crop.value = null
+    cropAspect.value = 'free'
     music.value = null
     loadSeq.value++
   }
@@ -396,6 +430,8 @@ export const useVideoEditorStore = defineStore('videoEditor', () => {
     canExport,
     loadSeq,
     hasCrop,
+    cropAspect,
+    cropAspectRatio,
     cropPixelSize,
     hasMusic,
     // actions
@@ -421,6 +457,7 @@ export const useVideoEditorStore = defineStore('videoEditor', () => {
     setCrop,
     enableCrop,
     clearCrop,
+    setCropAspect,
     toggleCrop,
     setError,
     reset,

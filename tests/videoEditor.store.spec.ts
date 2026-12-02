@@ -207,6 +207,43 @@ describe('videoEditor store', () => {
     expect(store.crop).toBeNull()
   })
 
+  it('setCropAspect sperrt den Ausschnitt auf das Pixel-Seitenverhältnis', () => {
+    const store = loadVideo(30)
+    store.setVideoDimensions(1920, 1080)
+    store.enableCrop()
+    store.setCropAspect('9:16')
+    const px = store.cropPixelSize!
+    expect(px.width / px.height).toBeCloseTo(9 / 16, 2)
+    expect(store.crop!.height).toBeCloseTo(1, 9)
+    expect(store.cropAspectRatio).not.toBeNull()
+
+    // „Frei“ lässt den Ausschnitt unverändert.
+    const before = { ...store.crop! }
+    store.setCropAspect('free')
+    expect(store.crop).toEqual(before)
+    expect(store.cropAspectRatio).toBeNull()
+  })
+
+  it('enableCrop nutzt die gewählte Vorgabe, clearCrop stellt auf „Frei“', () => {
+    const store = loadVideo(30)
+    store.setVideoDimensions(1920, 1080)
+    store.setCropAspect('1:1')
+    store.enableCrop()
+    expect(store.cropPixelSize).toEqual({ width: 1080, height: 1080 })
+    store.clearCrop()
+    expect(store.cropAspect).toBe('free')
+    store.enableCrop()
+    expect(store.crop).toEqual({ x: 0.1, y: 0.1, width: 0.8, height: 0.8 })
+  })
+
+  it('setCropAspect ohne bekannte Auflösung verändert den Ausschnitt nicht', () => {
+    const store = loadVideo(30)
+    store.enableCrop()
+    store.setCropAspect('16:9')
+    expect(store.crop).toEqual({ x: 0.1, y: 0.1, width: 0.8, height: 0.8 })
+    expect(store.cropAspectRatio).toBeNull()
+  })
+
   it('cropPixelSize berechnet Pixelmaße aus der Videoauflösung', () => {
     const store = loadVideo(30)
     store.setVideoDimensions(1920, 1080)

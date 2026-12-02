@@ -64,6 +64,7 @@ import FrameSpinner from './FrameSpinner.vue'
 import Timeline from './Timeline.vue'
 import DropdownMenu from './DropdownMenu.vue'
 import CropOverlay from './CropOverlay.vue'
+import { CROP_ASPECT_PRESETS, type CropAspectId } from '@/lib/cropAspect'
 import LibraryList from './LibraryList.vue'
 import StillClipPanel from './StillClipPanel.vue'
 import TextOverlayLayer from './TextOverlayLayer.vue'
@@ -95,6 +96,8 @@ const {
   segments,
   crop,
   hasCrop,
+  cropAspect,
+  cropAspectRatio,
   cropPixelSize,
   outputAspect,
   outputFill,
@@ -227,6 +230,15 @@ function onCropUpdate(rect: { x: number; y: number; width: number; height: numbe
 }
 function onToggleCrop(): void {
   store.toggleCrop()
+}
+/** Seitenverhältnis-Vorgaben brauchen die Videoauflösung (Pixel → Anteile). */
+const cropAspectReady = computed(() => cropPixelSize.value !== null)
+function aspectLabel(id: CropAspectId): string {
+  return id === 'free' ? t('crop.aspects.free') : id
+}
+function aspectTitle(id: CropAspectId): string {
+  if (id === 'free') return t('crop.aspects.free_hint')
+  return t(`crop.aspects.r${id.replace(':', 'x')}`)
 }
 const cropSizeLabel = computed(() => {
   if (!crop.value) return ''
@@ -1390,10 +1402,38 @@ async function downloadResult(): Promise<void> {
             <span class="crop-size"
               >{{ t('crop.selection') }}: <b>{{ cropSizeLabel }}</b></span
             >
-            <span class="crop-hint">{{ t('crop.hint') }}</span>
+            <span class="crop-hint">{{
+              cropAspectRatio ? t('crop.aspectLockedHint') : t('crop.hint')
+            }}</span>
             <button class="btn tiny ghost" type="button" @click="store.clearCrop()">
               {{ t('crop.reset') }}
             </button>
+            <div class="crop-aspects" role="radiogroup" :aria-label="t('crop.aspect')">
+              <span class="crop-aspects-label">{{ t('crop.aspect') }}</span>
+              <button
+                v-for="p in CROP_ASPECT_PRESETS"
+                :key="p.id"
+                class="btn tiny crop-aspect"
+                :class="{ active: cropAspect === p.id }"
+                type="button"
+                role="radio"
+                :aria-checked="cropAspect === p.id"
+                :title="aspectTitle(p.id)"
+                :disabled="busy || (p.id !== 'free' && !cropAspectReady)"
+                @click="store.setCropAspect(p.id)"
+              >
+                <span
+                  v-if="p.w"
+                  class="crop-aspect-icon"
+                  aria-hidden="true"
+                  :style="{
+                    width: `${p.w >= p.h ? 14 : Math.round((14 * p.w) / p.h)}px`,
+                    height: `${p.h >= p.w ? 14 : Math.round((14 * p.h) / p.w)}px`,
+                  }"
+                ></span>
+                {{ aspectLabel(p.id) }}
+              </button>
+            </div>
           </div>
 
           <div v-if="busy" class="progress" role="progressbar" :aria-valuenow="progress">
@@ -1464,6 +1504,7 @@ async function downloadResult(): Promise<void> {
               :model-value="crop"
               :disabled="busy"
               :target="videoEl"
+              :aspect="cropAspectRatio"
               @update:model-value="onCropUpdate"
             />
           </div>
@@ -2317,6 +2358,38 @@ async function downloadResult(): Promise<void> {
 .crop-hint {
   flex: 1;
   min-width: 160px;
+}
+.crop-aspects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.crop-aspects-label {
+  margin-right: 2px;
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ds-text-3);
+}
+.btn.tiny.crop-aspect {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.btn.tiny.crop-aspect.active {
+  border-color: var(--ds-accent);
+  color: var(--ds-text);
+  background: var(--ds-accent-soft);
+}
+.crop-aspect-icon {
+  flex: none;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  opacity: 0.75;
 }
 
 .marks {
