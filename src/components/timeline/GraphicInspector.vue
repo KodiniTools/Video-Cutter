@@ -14,12 +14,16 @@ import {
   MAX_EMOJI_LENGTH,
   MAX_GRAPHIC_H,
   MAX_GRAPHIC_W,
+  MAX_OUTLINE,
+  MAX_SHADOW_BLUR,
+  MAX_SHADOW_OFFSET,
   MAX_STROKE,
   MIN_GRAPHIC_SIZE,
   MIN_IMAGE_OPACITY,
   SYMBOL_NAMES,
 } from '@/lib/graphicOverlay'
 import { getImageAsset, hasImageAsset } from '@/lib/imageAssets'
+import { hasAdjust, IMAGE_FILTERS, NEUTRAL_ADJUST } from '@/lib/imageFilters'
 import {
   ANIM_SPEEDS,
   animParts,
@@ -82,6 +86,43 @@ const cropped = computed(
   () => !!g.value && (g.value.cropL || g.value.cropR || g.value.cropT || g.value.cropB) > 0,
 )
 const percent = (v: number) => Math.round(v * 1000) / 10
+
+/** Regler der Bildbearbeitung (Werte −1 … 1 bzw. 0 … 1, Farbton in Grad). */
+const ADJUST_SLIDERS = [
+  { key: 'brightness', min: -1, max: 1, step: 0.01 },
+  { key: 'contrast', min: -1, max: 1, step: 0.01 },
+  { key: 'saturation', min: -1, max: 1, step: 0.01 },
+  { key: 'warmth', min: -1, max: 1, step: 0.01 },
+  { key: 'hue', min: -180, max: 180, step: 1 },
+  { key: 'blur', min: 0, max: 1, step: 0.01 },
+  { key: 'sharpen', min: 0, max: 1, step: 0.01 },
+  { key: 'vignette', min: 0, max: 1, step: 0.01 },
+] as const
+/** Ist am Bild etwas bearbeitet (dann ist der Abschnitt offen)? */
+const adjusted = computed(() => !!g.value && isImage.value && hasAdjust(g.value))
+
+const SHADOW_SLIDERS = [
+  { key: 'shadowBlur', min: 0, max: MAX_SHADOW_BLUR },
+  { key: 'shadowX', min: -MAX_SHADOW_OFFSET, max: MAX_SHADOW_OFFSET },
+  { key: 'shadowY', min: -MAX_SHADOW_OFFSET, max: MAX_SHADOW_OFFSET },
+] as const
+const SHADOW_PRESET = {
+  shadow: true,
+  shadowColor: '#000000',
+  shadowOpacity: defaultGraphic('image').shadowOpacity,
+  shadowBlur: defaultGraphic('image').shadowBlur,
+  shadowX: defaultGraphic('image').shadowX,
+  shadowY: defaultGraphic('image').shadowY,
+}
+/** Leuchten: heller, weicher Schein ohne Versatz. */
+const GLOW_PRESET = {
+  shadow: true,
+  shadowColor: '#ffffff',
+  shadowOpacity: 0.9,
+  shadowBlur: 0.04,
+  shadowX: 0,
+  shadowY: 0,
+}
 
 /** Bild an die Bildfläche anpassen (ein Rückgängig-Schritt). */
 function fitImage(mode: ImageFit): void {
@@ -406,13 +447,169 @@ onBeforeUnmount(commit)
         <label class="check">
           <input
             type="checkbox"
-            :checked="g.shadow"
-            data-testid="graphic-shadow"
-            @change="set({ shadow: checked($event) })"
+            :checked="g.flipY"
+            data-testid="graphic-flip-y"
+            @change="set({ flipY: checked($event) })"
           />
-          <span>{{ t('graphics.image.shadow') }}</span>
+          <span>{{ t('graphics.image.flipY') }}</span>
         </label>
       </div>
+
+      <details class="group" data-testid="graphic-adjust" :open="adjusted">
+        <summary>{{ t('graphics.image.adjust.title') }}</summary>
+        <label class="field">
+          <span>{{ t('graphics.image.adjust.filter') }}</span>
+          <select
+            :value="g.filter"
+            :disabled="imageMissing"
+            data-testid="graphic-filter"
+            @change="set({ filter: value($event) })"
+          >
+            <option v-for="f in IMAGE_FILTERS" :key="f" :value="f">
+              {{ t(`graphics.image.adjust.filters.${f}`) }}
+            </option>
+          </select>
+        </label>
+        <label v-if="g.filter !== 'none'" class="field">
+          <span
+            >{{ t('graphics.image.adjust.filterAmount') }}
+            {{ Math.round(g.filterAmount * 100) }} %</span
+          >
+          <RangeSpinner
+            :scale="100"
+            min="0"
+            max="1"
+            step="0.01"
+            :value="g.filterAmount"
+            :reset="1"
+            data-testid="graphic-filter-amount"
+            @input="edit({ filterAmount: number($event) })"
+            @change="commit"
+          />
+        </label>
+        <label v-for="s in ADJUST_SLIDERS" :key="s.key" class="field">
+          <span>
+            {{ t(`graphics.image.adjust.${s.key}`) }}
+            {{ s.key === 'hue' ? `${Math.round(g.hue)}°` : `${Math.round(g[s.key] * 100)} %` }}
+          </span>
+          <RangeSpinner
+            :scale="s.key === 'hue' ? 1 : 100"
+            :min="s.min"
+            :max="s.max"
+            :step="s.step"
+            :value="g[s.key]"
+            :reset="0"
+            :data-testid="`graphic-${s.key}`"
+            @input="edit({ [s.key]: number($event) })"
+            @change="commit"
+          />
+        </label>
+        <button
+          v-if="adjusted"
+          type="button"
+          class="plain"
+          data-testid="graphic-adjust-reset"
+          @click="set({ ...NEUTRAL_ADJUST })"
+        >
+          {{ t('graphics.image.adjust.reset') }}
+        </button>
+      </details>
+
+      <details
+        class="group"
+        data-testid="graphic-outline-shadow"
+        :open="g.outlineWidth > 0 || g.shadow"
+      >
+        <summary>{{ t('graphics.image.outlineShadow') }}</summary>
+        <div class="row">
+          <label class="field color">
+            <span>{{ t('graphics.image.outline') }}</span>
+            <input
+              type="color"
+              :value="g.outlineColor"
+              data-testid="graphic-outline-color"
+              @change="set({ outlineColor: value($event) })"
+            />
+          </label>
+          <label class="field">
+            <span>{{ t('graphics.image.outlineWidth') }} {{ percent(g.outlineWidth) }} %</span>
+            <RangeSpinner
+              :scale="100"
+              min="0"
+              :max="MAX_OUTLINE"
+              step="0.001"
+              :value="g.outlineWidth"
+              :reset="0"
+              data-testid="graphic-outline-width"
+              @input="edit({ outlineWidth: number($event) })"
+              @change="commit"
+            />
+          </label>
+        </div>
+        <p class="hint">{{ t('graphics.image.outlineHint') }}</p>
+        <div class="row">
+          <label class="check">
+            <input
+              type="checkbox"
+              :checked="g.shadow"
+              data-testid="graphic-shadow"
+              @change="set({ shadow: checked($event) })"
+            />
+            <span>{{ t('graphics.image.shadow') }}</span>
+          </label>
+        </div>
+        <template v-if="g.shadow">
+          <div class="presets">
+            <button type="button" data-testid="graphic-shadow-preset" @click="set(SHADOW_PRESET)">
+              {{ t('graphics.image.shadowPreset') }}
+            </button>
+            <button type="button" data-testid="graphic-glow-preset" @click="set(GLOW_PRESET)">
+              {{ t('graphics.image.glowPreset') }}
+            </button>
+          </div>
+          <div class="row">
+            <label class="field color">
+              <span>{{ t('graphics.image.shadowColor') }}</span>
+              <input
+                type="color"
+                :value="g.shadowColor"
+                data-testid="graphic-shadow-color"
+                @change="set({ shadowColor: value($event) })"
+              />
+            </label>
+            <label class="field">
+              <span>
+                {{ t('graphics.image.shadowOpacity') }} {{ Math.round(g.shadowOpacity * 100) }} %
+              </span>
+              <RangeSpinner
+                :scale="100"
+                min="0"
+                max="1"
+                step="0.01"
+                :value="g.shadowOpacity"
+                :reset="defaults.shadowOpacity"
+                data-testid="graphic-shadow-opacity"
+                @input="edit({ shadowOpacity: number($event) })"
+                @change="commit"
+              />
+            </label>
+          </div>
+          <label v-for="s in SHADOW_SLIDERS" :key="s.key" class="field">
+            <span>{{ t(`graphics.image.${s.key}`) }} {{ percent(g[s.key]) }} %</span>
+            <RangeSpinner
+              :scale="100"
+              :min="s.min"
+              :max="s.max"
+              step="0.001"
+              :value="g[s.key]"
+              :reset="defaults[s.key]"
+              :data-testid="`graphic-${s.key}`"
+              @input="edit({ [s.key]: number($event) })"
+              @change="commit"
+            />
+          </label>
+        </template>
+      </details>
     </template>
 
     <div class="row">
@@ -676,6 +873,23 @@ button:focus-visible {
 .crop-value {
   font-variant-numeric: tabular-nums;
   text-align: right;
+}
+.group {
+  display: block;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+}
+.group > summary {
+  color: var(--ds-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.group > * + * {
+  margin-top: var(--ds-space-3);
+}
+.group .field {
+  display: flex;
 }
 .check {
   display: inline-flex;
