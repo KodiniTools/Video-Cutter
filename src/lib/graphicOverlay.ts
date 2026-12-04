@@ -19,6 +19,13 @@ import {
   type OutAnimation,
 } from './textOverlay'
 import { getImageAsset, hasImageAsset } from './imageAssets'
+import {
+  applyAdjust,
+  clampAdjust,
+  hasAdjust,
+  NEUTRAL_ADJUST,
+  type ImageAdjust,
+} from './imageFilters'
 
 export const GRAPHIC_KINDS = [
   'rect',
@@ -131,8 +138,8 @@ export const EMOJI_PRESETS = [
 export const EMOJI_FONT_STACK =
   '"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji","Twemoji Mozilla",sans-serif'
 
-/** Datenmodell einer Grafik (ohne lokale ID). */
-export interface GraphicData {
+/** Datenmodell einer Grafik (ohne lokale ID). Die Bildbearbeitung (`ImageAdjust`) gilt nur für Bilder. */
+export interface GraphicData extends ImageAdjust {
   kind: GraphicKind
   symbol: GraphicSymbol
   emoji: string
@@ -177,8 +184,23 @@ export interface GraphicData {
   cropB: number
   /** Nur Bilder: waagerecht spiegeln. */
   flipX: boolean
+  /** Nur Bilder: senkrecht spiegeln. */
+  flipY: boolean
   /** Nur Bilder: weicher Schatten. */
   shadow: boolean
+  /** Nur Bilder: Schattenfarbe `#rrggbb` (Leuchten = helle Farbe ohne Versatz). */
+  shadowColor: string
+  /** Nur Bilder: Deckkraft des Schattens 0..1. */
+  shadowOpacity: number
+  /** Nur Bilder: Weichheit des Schattens, Anteil der Bildhöhe [0, MAX_SHADOW_BLUR]. */
+  shadowBlur: number
+  /** Nur Bilder: Versatz des Schattens, Anteil der Bildhöhe (+ = rechts/unten). */
+  shadowX: number
+  shadowY: number
+  /** Nur Bilder: Umriss entlang der Form (auch freigestellter Logos), Anteil der Bildhöhe. */
+  outlineWidth: number
+  /** Nur Bilder: Farbe des Umrisses `#rrggbb`. */
+  outlineColor: string
   /**
    * Nur Bilder: Seitenverhältnis frei (gestreckt). Dann gilt `h` als Höhe,
    * sonst folgt die Höhe aus dem Seitenverhältnis des Bildes.
@@ -210,6 +232,10 @@ export const MIN_IMAGE_OPACITY = 0.05
 /** Schatten der Bilder: Weichheit und Versatz nach unten (Anteil der Bildhöhe). */
 export const IMAGE_SHADOW_BLUR = 0.025
 export const IMAGE_SHADOW_OFFSET = 0.008
+export const IMAGE_SHADOW_OPACITY = 0.55
+export const MAX_SHADOW_BLUR = 0.1
+export const MAX_SHADOW_OFFSET = 0.05
+export const MAX_OUTLINE = 0.03
 
 /** Hat diese Art eine eigene Höhe (sonst quadratisch bzw. Linie)? */
 export function hasHeight(kind: GraphicKind): boolean {
@@ -248,8 +274,17 @@ export function defaultGraphic(kind: GraphicKind): Omit<GraphicData, 'start' | '
     cropR: 0,
     cropB: 0,
     flipX: false,
+    flipY: false,
     shadow: false,
+    shadowColor: '#000000',
+    shadowOpacity: IMAGE_SHADOW_OPACITY,
+    shadowBlur: IMAGE_SHADOW_BLUR,
+    shadowX: 0,
+    shadowY: IMAGE_SHADOW_OFFSET,
+    outlineWidth: 0,
+    outlineColor: '#ffffff',
     stretch: false,
+    ...NEUTRAL_ADJUST,
   }
   switch (kind) {
     case 'rect':
@@ -322,9 +357,36 @@ export function clampGraphic<T extends GraphicData>(g: T): T {
     cropR: Number.isFinite(g.cropR) ? c(g.cropR, 0, MAX_CROP) : 0,
     cropB: Number.isFinite(g.cropB) ? c(g.cropB, 0, MAX_CROP) : 0,
     flipX: g.flipX === true,
+    flipY: g.flipY === true,
     shadow: g.shadow === true,
+    shadowColor: isHexColor(g.shadowColor) ? g.shadowColor : '#000000',
+    shadowOpacity: Number.isFinite(g.shadowOpacity)
+      ? c(g.shadowOpacity, 0, 1)
+      : IMAGE_SHADOW_OPACITY,
+    shadowBlur: Number.isFinite(g.shadowBlur)
+      ? c(g.shadowBlur, 0, MAX_SHADOW_BLUR)
+      : IMAGE_SHADOW_BLUR,
+    shadowX: Number.isFinite(g.shadowX) ? c(g.shadowX, -MAX_SHADOW_OFFSET, MAX_SHADOW_OFFSET) : 0,
+    shadowY: Number.isFinite(g.shadowY)
+      ? c(g.shadowY, -MAX_SHADOW_OFFSET, MAX_SHADOW_OFFSET)
+      : IMAGE_SHADOW_OFFSET,
+    outlineWidth: Number.isFinite(g.outlineWidth) ? c(g.outlineWidth, 0, MAX_OUTLINE) : 0,
+    outlineColor: isHexColor(g.outlineColor) ? g.outlineColor : '#ffffff',
     stretch: g.kind === 'image' && g.stretch === true,
+    ...clampAdjust(g),
   }
+}
+
+const isHexColor = (v: unknown): v is string => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v)
+
+/** Einstellungen der Bildbearbeitung einer Grafik (bei Nicht-Bildern immer neutral). */
+export function imageAdjustOf(g: GraphicData): ImageAdjust {
+  return g.kind === 'image' ? clampAdjust(g) : { ...NEUTRAL_ADJUST }
+}
+
+/** Umriss in px (nur Bilder). */
+export function outlinePx(g: GraphicData, H: number): number {
+  return g.kind === 'image' && g.outlineWidth > 0 ? g.outlineWidth * H : 0
 }
 
 /** Ist die Grafik gültig (Zeitbereich im Video, Emoji vorhanden)? */
@@ -403,9 +465,11 @@ export function shapeExtent(g: GraphicData, H: number): Extent {
     case 'emoji':
       return box(w / 2, w / 2)
     case 'image': {
-      // Rahmen liegt außen um das Bild (verdeckt nichts davon).
+      // Rahmen liegt außen um das Bild (verdeckt nichts davon), der Umriss
+      // außen um Bild und Rahmen.
       const { dw, dh } = imageGeometry(g, H)
-      return box(dw / 2 + sw, dh / 2 + sw)
+      const o = Math.ceil(outlinePx(g, H))
+      return box(dw / 2 + sw + o, dh / 2 + sw + o)
     }
     default: {
       const never: never = g.kind
@@ -417,7 +481,10 @@ export function shapeExtent(g: GraphicData, H: number): Extent {
 /** Zusätzlicher Rand (px) je Seite für den Bild-Schatten. */
 export function shadowPad(g: GraphicData, H: number): number {
   if (g.kind !== 'image' || !g.shadow) return 0
-  return Math.ceil((IMAGE_SHADOW_BLUR * 1.5 + IMAGE_SHADOW_OFFSET) * H)
+  const blur = Number.isFinite(g.shadowBlur) ? g.shadowBlur : IMAGE_SHADOW_BLUR
+  const dx = Number.isFinite(g.shadowX) ? Math.abs(g.shadowX) : 0
+  const dy = Number.isFinite(g.shadowY) ? Math.abs(g.shadowY) : IMAGE_SHADOW_OFFSET
+  return Math.ceil((blur * 1.5 + Math.max(dx, dy)) * H)
 }
 
 /**
@@ -556,6 +623,65 @@ function drawLine(ctx: CanvasRenderingContext2D, g: GraphicData, H: number): voi
 }
 
 /**
+ * Zugeschnittenes Bild in Zielgröße mit Bildbearbeitung (Farben, Filter,
+ * Weichzeichnen, Schärfen, Vignette). Gerechnet in der Zielgröße, damit
+ * Radien in Vorschau und Export gleich wirken.
+ */
+function adjustedImage(
+  source: CanvasImageSource,
+  geo: { sx: number; sy: number; sw: number; sh: number; dw: number; dh: number },
+  adjust: ImageAdjust,
+  H: number,
+): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = Math.max(1, Math.round(geo.dw))
+  c.height = Math.max(1, Math.round(geo.dh))
+  const ctx = c.getContext('2d', { willReadFrequently: true })
+  if (!ctx) throw new Error('Canvas nicht verfügbar.')
+  ctx.imageSmoothingEnabled = true
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(source, geo.sx, geo.sy, geo.sw, geo.sh, 0, 0, c.width, c.height)
+  const img = ctx.getImageData(0, 0, c.width, c.height)
+  applyAdjust(img, adjust, H)
+  ctx.putImageData(img, 0, 0)
+  return c
+}
+
+/**
+ * Umriss entlang der Form (Alphakanal): Das Bild wird ringsum versetzt als
+ * Silhouette in der Umrissfarbe gezeichnet, darüber das Bild selbst.
+ */
+function withOutline(img: HTMLCanvasElement, width: number, color: string): HTMLCanvasElement {
+  const o = Math.ceil(width)
+  const c = document.createElement('canvas')
+  c.width = img.width + 2 * o
+  c.height = img.height + 2 * o
+  const ctx = c.getContext('2d')
+  if (!ctx) throw new Error('Canvas nicht verfügbar.')
+  // Ringe bei voller und halber Breite, Schritte höchstens ~1,5 px am Rand.
+  const rings = width > 3 ? [width, width / 2] : [width]
+  for (const r of rings) {
+    const n = Math.min(72, Math.max(12, Math.ceil((2 * Math.PI * r) / 1.5)))
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2
+      ctx.drawImage(img, o + Math.cos(a) * r, o + Math.sin(a) * r)
+    }
+  }
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, c.width, c.height)
+  ctx.globalCompositeOperation = 'source-over'
+  ctx.drawImage(img, o, o)
+  return c
+}
+
+/** `#rrggbb` + Deckkraft als `rgba(…)`. */
+function rgba(hex: string, alpha: number): string {
+  const n = Number.parseInt(hex.slice(1), 16)
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`
+}
+
+/**
  * Bild ungedreht auf ein eigenes Canvas: Rahmen (außen, abgerundet) + Bild
  * mit Zuschnitt, Eckenrundung und Spiegelung. Transparenz bleibt erhalten.
  */
@@ -584,9 +710,18 @@ function composeImage(g: GraphicData, H: number): HTMLCanvasElement {
     roundedRectPath(ctx, -dw / 2, -dh / 2, dw, dh, r)
     ctx.clip()
   }
-  if (g.flipX) ctx.scale(-1, 1)
+  if (g.flipX || g.flipY) ctx.scale(g.flipX ? -1 : 1, g.flipY ? -1 : 1)
   const asset = getImageAsset(g.image)
-  if (asset) {
+  const adjust = imageAdjustOf(g)
+  if (asset && hasAdjust(adjust)) {
+    ctx.drawImage(
+      adjustedImage(asset.source, { sx, sy, sw, sh, dw, dh }, adjust, H),
+      -dw / 2,
+      -dh / 2,
+      dw,
+      dh,
+    )
+  } else if (asset) {
     ctx.imageSmoothingEnabled = true
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(asset.source, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh)
@@ -677,13 +812,17 @@ export function renderGraphic(g: GraphicData, H: number): HTMLCanvasElement {
       ctx.fillText(g.emoji, emoji!.dx, emoji!.dy)
       break
     case 'image': {
-      const img = composeImage(g, H)
+      const outline = outlinePx(g, H)
+      const plain = composeImage(g, H)
+      const img = outline > 0 ? withOutline(plain, outline, g.outlineColor) : plain
       ctx.globalAlpha = g.opacity
       if (g.shadow) {
-        // Schatten folgt dem Alphakanal (auch bei freigestellten Logos).
-        ctx.shadowColor = 'rgba(0,0,0,0.55)'
-        ctx.shadowBlur = IMAGE_SHADOW_BLUR * H
-        ctx.shadowOffsetY = IMAGE_SHADOW_OFFSET * H
+        // Schatten folgt dem Alphakanal (auch bei freigestellten Logos). Er
+        // wird nicht mitgedreht: Licht von oben bleibt oben.
+        ctx.shadowColor = rgba(g.shadowColor, g.shadowOpacity)
+        ctx.shadowBlur = g.shadowBlur * H
+        ctx.shadowOffsetX = g.shadowX * H
+        ctx.shadowOffsetY = g.shadowY * H
       }
       ctx.drawImage(img, -img.width / 2, -img.height / 2)
       break
@@ -720,6 +859,8 @@ export function lookKey(g: GraphicData, H: number): string {
     g.flipX,
     g.shadow,
     g.stretch,
+    // Neuere Bildwerte nur, wenn nicht neutral: ältere Schlüssel bleiben gleich.
+    ...(g.kind === 'image' && imageLookKey(g) !== '' ? [imageLookKey(g)] : []),
   ].join('|')
 }
 
@@ -895,4 +1036,18 @@ export function toServerGraphic(g: GraphicOverlay, H: number): ServerGraphic {
     loop: c.loop,
     ...(animSpeedOf(c) !== 1 ? { animSpeed: animSpeedOf(c) } : {}),
   }
+}
+
+/** Schlüsselteil der neueren Bildwerte; leer, solange alles neutral ist. */
+function imageLookKey(g: GraphicData): string {
+  const a = imageAdjustOf(g)
+  const parts: (string | number | boolean)[] = []
+  if (hasAdjust(a)) {
+    parts.push(a.brightness, a.contrast, a.saturation, a.warmth, a.hue, a.filter, a.filterAmount)
+    parts.push(a.blur, a.sharpen, a.vignette)
+  }
+  if (g.flipY) parts.push('fy')
+  if (g.shadow) parts.push(g.shadowColor, g.shadowOpacity, g.shadowBlur, g.shadowX, g.shadowY)
+  if (g.outlineWidth > 0) parts.push(g.outlineWidth, g.outlineColor)
+  return parts.join(',')
 }
