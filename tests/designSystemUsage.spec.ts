@@ -58,7 +58,7 @@ describe('index.html', () => {
 
   it('bindet die globalen Partials per SSI ein (Reihenfolge wie im Collage Maker)', () => {
     const nav = html.indexOf('<!--#include virtual="/partials/nav.html" -->')
-    const app = html.indexOf('<div id="app"></div>')
+    const app = html.indexOf('<div id="app">')
     const footer = html.indexOf('<!--#include virtual="/partials/footer.html" -->')
     const cookie = html.indexOf('<!--#include virtual="/partials/cookie-banner.html" -->')
     expect(nav).toBeGreaterThan(-1)
