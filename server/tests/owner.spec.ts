@@ -20,6 +20,7 @@ const base = vi.hoisted(() => {
 })
 
 import { AiQuota } from '../src/lib/aiQuota'
+import { config } from '../src/config'
 import { audioLibrary } from '../src/lib/audioLibrary'
 import { gallery } from '../src/lib/gallery'
 import {
@@ -210,6 +211,27 @@ describe('Eigener Bereich: Routen', () => {
       snapshots: 0,
     })
     expect((await get('/shares', A)).shares).toHaveLength(1)
+  })
+
+  it('OWNER_MODE=shared: jeder Browser sieht und bearbeitet alles, neue Einträge behalten ihren Besitzer', async () => {
+    const shared = config as { sharedOwnerArea: boolean }
+    shared.sharedOwnerArea = true
+    try {
+      const C = newOwnerId()
+      expect(ownedBy({ owner: 'a' }, 'b')).toBe(true)
+      expect(ownedBy({}, 'b')).toBe(true)
+      const projects = (await get('/projects', C)).projects.map((p: { id: string }) => p.id)
+      expect(projects).toHaveLength(2)
+      expect(projects).toContain(ids.project)
+      expect((await get('/shares', C)).shares).toHaveLength(2)
+      expect((await get('/audio-library', C)).files).toHaveLength(1)
+      expect((await get('/ai/gallery', C)).images).toHaveLength(1)
+      expect((await fetch(`${url}/projects/${ids.project}`, as(C))).status).toBe(200)
+    } finally {
+      shared.sharedOwnerArea = false
+    }
+    // Wieder aus: getrennte Bereiche wie vorher.
+    expect((await get('/projects', newOwnerId())).projects).toEqual([])
   })
 })
 

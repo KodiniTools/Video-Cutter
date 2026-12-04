@@ -79,9 +79,12 @@ export function ownerOf(req: Request): string | undefined {
   return (req as WithOwner).owner
 }
 
-/** Gehört der Eintrag zu dieser Kennung? Ohne Kennung (Tests, Wartung) immer. */
+/**
+ * Gehört der Eintrag zu dieser Kennung? Ohne Kennung (Tests, Wartung) und im
+ * gemeinsamen Bereich (`OWNER_MODE=shared`) immer.
+ */
 export function ownedBy(item: { owner?: string }, owner: string | undefined): boolean {
-  return owner === undefined || item.owner === owner
+  return owner === undefined || config.sharedOwnerArea || item.owner === owner
 }
 
 /** Vergleich ohne Zeitunterschiede (Übernahme-Code). */

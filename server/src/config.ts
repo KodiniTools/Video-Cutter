@@ -154,6 +154,14 @@ export const config = {
    * (GET /api/owner/claim?code=…). Leer = Übernahme aus. Mindestens 16 Zeichen.
    */
   legacyClaimCode: process.env.LEGACY_CLAIM_CODE ?? '',
+  /**
+   * `OWNER_MODE=shared`: ein gemeinsamer Bereich – jeder Browser sieht alle
+   * Projekte, Galerie-Bilder, Ton-Dateien, geteilten Videos und Standbilder
+   * (sinnvoll, solange die Seite per Passwort geschützt ist). Die Kennung je
+   * Browser wird weiter vergeben und gespeichert (KI-Tagesgrenze, späteres
+   * Zurückschalten). Alles andere = eigener Bereich je Browser (Standard).
+   */
+  sharedOwnerArea: (process.env.OWNER_MODE ?? '').trim().toLowerCase() === 'shared',
 
   /**
    * Bezahlte KI-Aufrufe (Claude, Bild, Video, Sprecher) pro Browser und Tag.
