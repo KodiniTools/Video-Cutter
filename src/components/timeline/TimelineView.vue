@@ -323,6 +323,9 @@ const emptyTracks = computed(() => emptyTrackIds(store.doc).length)
 
 const split = () => run(() => store.splitAtPlayhead())
 const remove = (ripple: boolean) => run(() => store.removeSelection({ ripple }))
+const duplicate = () => run(() => store.duplicateSelection())
+const copy = () => run(() => store.copySelection())
+const paste = () => run(() => store.pasteAtPlayhead())
 
 const textDefault = useTextDefaultStore()
 
@@ -645,7 +648,17 @@ function onKeydown(event: KeyboardEvent): void {
     else store.undo()
   } else if (mod && key === 'y') store.redo()
   else if (mod && key === 'a') store.selectAll()
-  else if (mod || event.altKey) handled = false
+  else if (mod && (key === 'd' || key === 'c' || key === 'v')) {
+    // In Eingabefeldern (z. B. Zahlenfeld im Spurkopf) bleiben Kopieren und
+    // Einfügen beim Browser, ebenso ohne markierten bzw. kopierten Clip.
+    const el = event.target as HTMLElement | null
+    const typing = !!el?.closest?.('input, textarea, select, [contenteditable="true"]')
+    if (typing) handled = false
+    else if (key === 'd') duplicate()
+    else if (key === 'c' && store.selection.length) copy()
+    else if (key === 'v' && store.canPaste) paste()
+    else handled = false
+  } else if (mod || event.altKey) handled = false
   else if (key === 'Delete' || key === 'Backspace') remove(event.shiftKey)
   else if (key === 's') split()
   else if (key === 'm') addMarker()
@@ -742,6 +755,36 @@ function onKeydown(event: KeyboardEvent): void {
         @click="remove(true)"
       >
         {{ t('timeline.rippleRemove') }}
+      </button>
+      <button
+        type="button"
+        class="tool wide"
+        data-testid="timeline-duplicate"
+        :disabled="!store.selection.length"
+        :title="t('timeline.duplicateTitle')"
+        @click="duplicate"
+      >
+        {{ t('timeline.duplicate') }}
+      </button>
+      <button
+        type="button"
+        class="tool wide"
+        data-testid="timeline-copy"
+        :disabled="!store.selection.length"
+        :title="t('timeline.copyTitle')"
+        @click="copy"
+      >
+        {{ t('timeline.copy') }}
+      </button>
+      <button
+        type="button"
+        class="tool wide"
+        data-testid="timeline-paste"
+        :disabled="!store.canPaste"
+        :title="t('timeline.pasteTitle')"
+        @click="paste"
+      >
+        {{ t('timeline.paste') }}
       </button>
       <button
         type="button"
