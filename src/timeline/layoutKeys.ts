@@ -11,8 +11,11 @@ type KeyedClip = Pick<VideoClip, 'sourceIn' | 'speed' | 'duration' | 'layout'>
 /** Was Keyframes ändern: Mitte, Größe und Deckkraft. */
 export type LayoutMotion = Pick<ClipLayout, 'x' | 'y' | 'scale' | 'opacity'>
 
-/** Volle Größe, volle Deckkraft: der Stand ohne Lage. */
-export const FULL_LAYOUT: ClipLayout = { x: 0.5, y: 0.5, scale: 1, opacity: 1 }
+/**
+ * Volle Größe, volle Deckkraft: der Stand ohne Lage. Frei, damit eine neue Lage
+ * sich in jede Richtung schieben lässt, auch in voller Größe.
+ */
+export const FULL_LAYOUT: ClipLayout = { x: 0.5, y: 0.5, scale: 1, opacity: 1, free: true }
 
 /** So nah an einem Keyframe gilt der Abspielkopf als „auf dem Keyframe“ (Quellzeit). */
 export const KEY_SNAP: Time = 20_000
@@ -59,7 +62,13 @@ export function layoutAt(clip: KeyedClip, offset: Time): ClipLayout {
   const layout = clip.layout
   if (!layout) return FULL_LAYOUT
   if (!layout.keys?.length) return layout
-  return motionAt(layout.keys, clipToSource(clip, offset), layout.opacity, layout.ease === 'smooth')
+  const motion = motionAt(
+    layout.keys,
+    clipToSource(clip, offset),
+    layout.opacity,
+    layout.ease === 'smooth',
+  )
+  return layout.free ? { ...motion, free: true } : motion
 }
 
 /** Index des Keyframes an dieser Stelle des Clips, sonst −1. */
@@ -130,5 +139,11 @@ export function withoutKey(clip: KeyedClip, index: number): ClipLayout | null {
   const rest = keys.filter((_, i) => i !== index)
   if (rest.length > 0) return { ...layout, keys: rest }
   const last = keys[index]
-  return { x: last.x, y: last.y, scale: last.scale, opacity: last.opacity ?? layout.opacity }
+  return {
+    x: last.x,
+    y: last.y,
+    scale: last.scale,
+    opacity: last.opacity ?? layout.opacity,
+    ...(layout.free ? { free: true as const } : {}),
+  }
 }

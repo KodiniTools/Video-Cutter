@@ -9,12 +9,16 @@ import { layoutAt, withLayoutChange } from '@/timeline/layoutKeys'
 import { graphicKeys, graphicMotionAt, withGraphicChange } from '@/timeline/graphicKeys'
 import { clipEnd, MIN_LAYOUT_SCALE, type VideoClip } from '@/timeline/model'
 import {
+  clipSourceSize,
   containRect,
   dragPosition,
+  FREE_RANGE,
+  freePoint,
   layoutBox,
   nudgePoint,
   resizeScale,
   tidyPoint,
+  withFreeLayout,
   type Point,
   type Rect,
 } from '@/timeline/positionFrame'
@@ -25,8 +29,9 @@ import {
  * oder Pfeiltasten). Das Bild selbst kommt vom Server; während des Ziehens
  * zeigt der Rahmen, wohin das Element kommt (Formen und Bilder als blasse
  * Kopie), nach dem Loslassen rendert der Server den Abschnitt neu.
- * Dasselbe gilt für einen verkleinerten Video-Clip (Bild-in-Bild): Der Rahmen
- * liegt um sein Bild, der Griff unten rechts ändert die Größe.
+ * Dasselbe gilt für einen markierten Video-Clip (auch in voller Größe): Der
+ * Rahmen liegt um sein Bild, das sich frei verschieben lässt, auch über den
+ * Rand hinaus; der Griff unten rechts ändert die Größe (Bild-in-Bild).
  */
 
 const { t } = useI18n()
@@ -36,7 +41,10 @@ const root = ref<HTMLElement | null>(null)
 const ghost = ref<HTMLCanvasElement | null>(null)
 const box = ref({ width: 0, height: 0 })
 
-/** Der verkleinerte Video-Clip (Bild-in-Bild), wenn nur er (samt verknüpftem Ton) markiert ist. */
+/**
+ * Der Video-Clip, wenn nur er (samt verknüpftem Ton) markiert ist. Eine Lage
+ * von früher kommt hier schon frei umgerechnet an (das Bild bleibt, wo es ist).
+ */
 const video = computed<VideoClip | null>(() => {
   const all = store.selectedClips
   const videos = all.filter((c): c is VideoClip => c.kind === 'video' || c.kind === 'still')
@@ -46,10 +54,7 @@ const video = computed<VideoClip | null>(() => {
   if (other && (other.kind !== 'audio' || !v.linkGroup || other.linkGroup !== v.linkGroup)) {
     return null
   }
-  if (!v.layout) return null
-  // Mit Keyframes zählt die Größe am Abspielkopf; der Rahmen bleibt dann auch
-  // bei voller Größe, damit sich jeder Keyframe wieder verkleinern lässt.
-  return v.layout.keys?.length || v.layout.scale < 1 ? v : null
+  return withFreeLayout(v, store.doc)
 })
 
 /** Zeit im Clip, an der der Abspielkopf steht (in den Clip geholt). */
@@ -57,7 +62,7 @@ const videoOffset = computed(() => {
   const v = video.value
   return v ? Math.min(v.duration, Math.max(0, store.playhead - v.start)) : 0
 })
-/** Lage des verkleinerten Clips am Abspielkopf. */
+/** Lage des Video-Clips am Abspielkopf (ohne Lage: volle Größe, mittig). */
 const videoLayout = computed(() => (video.value ? layoutAt(video.value, videoOffset.value) : null))
 
 /** Der Clip auf einer Ebenen-Spur, wenn genau einer markiert ist; sonst der verkleinerte Video-Clip. */
@@ -101,33 +106,31 @@ const graphicMotion = computed(() => {
 /** Größe beim Ziehen am Griff (sonst die des Dokuments). */
 const resize = ref<{ from: number; scale: number } | null>(null)
 
-/** Bild des verkleinerten Clips im Projektformat (Mitte und Größe als Anteile). */
+/** Bild des Video-Clips im Projektformat (Mitte und Größe als Anteile). */
 const videoBox = computed(() => {
   const v = video.value
-  if (!v?.layout) return null
-  const asset = store.doc.assets[v.asset]
+  const at = videoLayout.value
+  if (!v || !at) return null
   const { width, height } = store.doc.settings
-  const srcW = (asset?.width ?? 0) * (v.crop?.width ?? 1)
-  const srcH = (asset?.height ?? 0) * (v.crop?.height ?? 1)
-  const at = videoLayout.value ?? v.layout
+  const src = clipSourceSize(v, store.doc)
   const layout = { ...at, scale: resize.value?.scale ?? at.scale }
   // Ohne bekannte Größe der Quelle: wie das Projektformat.
-  return layoutBox(layout, srcW || width, srcH || height, width, height)
+  return layoutBox(layout, src.width || width, src.height || height, width, height)
 })
 
 /** Position im Dokument. */
 const saved = computed<Point>(() => {
   const c = clip.value
   if (!c) return { x: 0.5, y: 0.5 }
-  // Bild-in-Bild: die Mitte, an der das Bild wirklich liegt (ganz im Format).
+  // Video-Clip: die Mitte, an der das Bild wirklich liegt.
   if (videoBox.value) return { x: videoBox.value.x, y: videoBox.value.y }
   if (c.kind !== 'text' && c.kind !== 'graphic') return { x: 0.5, y: 0.5 }
   if (graphicMotion.value) return { x: graphicMotion.value.x, y: graphicMotion.value.y }
   return { x: 0.5, y: 0.5 }
 })
 
-/** Laufendes Ziehen: Start des Zeigers und bisher erreichte Position. */
-const drag = ref<{ lastX: number; lastY: number; at: Point } | null>(null)
+/** Laufendes Ziehen: Start des Zeigers, bisher erreichte Position und ob sich etwas bewegt hat. */
+const drag = ref<{ lastX: number; lastY: number; at: Point; moved: boolean } | null>(null)
 const position = computed(() => drag.value?.at ?? saved.value)
 
 /** Abspielkopf außerhalb des Clips: Das Element ist im Bild gerade nicht zu sehen. */
@@ -174,15 +177,13 @@ const text = computed(() => {
   }
 })
 
-/** Mitte so begrenzen, dass das Bild des Video-Clips ganz im Format bleibt. */
+/** Mitte des Video-Clips in ihre Grenzen holen (frei: bis ganz aus dem Bild). */
 function inside(p: Point): Point {
-  const b = videoBox.value
-  if (!b) return p
-  return {
-    x: Math.min(1 - b.width / 2, Math.max(b.width / 2, p.x)),
-    y: Math.min(1 - b.height / 2, Math.max(b.height / 2, p.y)),
-  }
+  return videoBox.value ? freePoint(p) : p
 }
+
+/** Grenzen der Position beim Ziehen: Video-Clips frei, Texte und Grafiken im Bild. */
+const range = computed(() => (videoBox.value ? FREE_RANGE : undefined))
 
 const frameStyle = computed(() => {
   if (videoBox.value) {
@@ -222,7 +223,7 @@ function commit(to: Point): void {
   const c = clip.value
   if (!c) return
   if (video.value && videoLayout.value) {
-    const at = tidyPoint(inside(to))
+    const at = tidyPoint(inside(to), FREE_RANGE)
     if (at.x === videoLayout.value.x && at.y === videoLayout.value.y) return
     store.setClipLayout(video.value.id, withLayoutChange(video.value, videoOffset.value, at))
     return
@@ -288,7 +289,7 @@ function onPointerDown(event: PointerEvent): void {
   el.focus({ preventScroll: true })
   el.setPointerCapture(event.pointerId)
   store.playing = false
-  drag.value = { lastX: event.clientX, lastY: event.clientY, at: saved.value }
+  drag.value = { lastX: event.clientX, lastY: event.clientY, at: saved.value, moved: false }
 }
 
 function onPointerMove(event: PointerEvent): void {
@@ -298,12 +299,14 @@ function onPointerMove(event: PointerEvent): void {
   drag.value = {
     lastX: event.clientX,
     lastY: event.clientY,
+    moved: d.moved || event.clientX !== d.lastX || event.clientY !== d.lastY,
     at: dragPosition(
       d.at,
       event.clientX - d.lastX,
       event.clientY - d.lastY,
       picture.value,
       event.shiftKey,
+      range.value,
     ),
   }
 }
@@ -312,7 +315,12 @@ function onPointerUp(): void {
   const d = drag.value
   if (!d) return
   drag.value = null
-  commit(tidyPoint(d.at))
+  // Ein Klick ohne Ziehen auf einen Video-Clip spielt ab wie ein Klick ins Bild.
+  if (!d.moved && video.value && clip.value === video.value) {
+    store.togglePlay()
+    return
+  }
+  commit(tidyPoint(d.at, range.value))
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -324,7 +332,7 @@ function onKeydown(event: KeyboardEvent): void {
     return
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return
-  const next = nudgePoint(saved.value, event.key, event.shiftKey)
+  const next = nudgePoint(saved.value, event.key, event.shiftKey, range.value)
   if (!next) return
   event.preventDefault()
   event.stopPropagation()

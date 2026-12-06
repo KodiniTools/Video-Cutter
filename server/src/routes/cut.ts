@@ -142,6 +142,7 @@ export const SERVER_FEATURES = [
   'timelineLayoutKeys',
   'timelineLayoutOpacityKeys',
   'timelineLayoutEase',
+  'timelineLayoutFree',
   'timelineGraphicKeys',
   'timelineTextKeys',
   'timelineMarkerEffects',

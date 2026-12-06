@@ -926,7 +926,7 @@ const messages = {
           bottomLeft: 'Unten links',
           bottomRight: 'Unten rechts',
         },
-        layoutReset: 'Volle Größe und Deckkraft',
+        layoutReset: 'Volle Größe, mittig, deckend',
         keys: {
           add: '◆ Keyframe am Abspielkopf',
           addOutside: 'Stellen Sie den Abspielkopf auf den Clip, um dort einen Keyframe zu setzen.',
@@ -938,7 +938,7 @@ const messages = {
           hint: 'Keyframes bewegen den Clip: Setzen Sie einen am Abspielkopf, gehen Sie an eine andere Stelle und ändern Sie dort Größe, Lage oder Deckkraft, dann entsteht der nächste von selbst. Dazwischen ändern sich Größe, Lage und Deckkraft gleichmäßig, so lässt sich ein Clip auch ein- und ausblenden.',
         },
         layoutHint:
-          'Verkleinert den Clip und legt ihn an eine Stelle im Bild. Darunter ist zu sehen, was auf den Video-Spuren weiter unten liegt, sonst der Hintergrund. Das Bild bleibt immer ganz im Projektformat. Ein verkleinerter Clip lässt sich auch direkt in der Vorschau ziehen; der Griff unten rechts ändert die Größe.',
+          'Verkleinert den Clip und legt ihn an eine Stelle im Bild. Waagerecht und Senkrecht verschieben das Bild nach links, rechts, oben und unten (50 % = Mitte), auch in voller Größe und über den Rand hinaus. Wo das Bild nicht hinreicht, ist zu sehen, was auf den Video-Spuren weiter unten liegt, sonst der Hintergrund. Ein markierter Video-Clip lässt sich auch direkt in der Vorschau ziehen (angeklickt auch mit den Pfeiltasten); der Griff unten rechts ändert die Größe.',
         hold: 'Letztes Bild halten bis zum nächsten Clip',
         holdHint:
           'Folgt auf diesen Clip eine Lücke, zeigt sie sein letztes Bild als Standbild statt des Hintergrunds. Ohne folgenden Clip auf der Spur passiert nichts.',
@@ -2525,7 +2525,7 @@ const messages = {
           bottomLeft: 'Bottom left',
           bottomRight: 'Bottom right',
         },
-        layoutReset: 'Full size and opacity',
+        layoutReset: 'Full size, centred, opaque',
         keys: {
           add: '◆ Keyframe at the playhead',
           addOutside: 'Move the playhead onto the clip to set a keyframe there.',
@@ -2537,7 +2537,7 @@ const messages = {
           hint: 'Keyframes move the clip: set one at the playhead, go somewhere else and change size, position or opacity there, and the next one is created automatically. In between they change evenly, so a clip can also fade in and out.',
         },
         layoutHint:
-          'Scales the clip down and places it somewhere in the frame. Below it you see what lies on the video tracks further down, otherwise the background. The picture always stays fully inside the project format. A scaled-down clip can also be dragged right in the preview; the handle at the bottom right changes its size.',
+          'Scales the clip down and places it somewhere in the frame. Horizontal and Vertical move the picture left, right, up and down (50 % = centre), also at full size and beyond the edge. Where the picture does not reach you see what lies on the video tracks further down, otherwise the background. A selected video clip can also be dragged right in the preview (once clicked, also with the arrow keys); the handle at the bottom right changes its size.',
         hold: 'Hold the last frame until the next clip',
         holdHint:
           'If a gap follows this clip, it shows the clip’s last frame as a still instead of the background. Without a following clip on the track nothing happens.',

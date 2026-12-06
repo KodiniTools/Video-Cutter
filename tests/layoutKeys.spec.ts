@@ -111,6 +111,7 @@ describe('Keyframes im Dokument', () => {
       scale: 0.25,
       opacity: 1,
       keys: [A, B],
+      free: true,
     })
     expect(validateDoc(next)).toEqual([])
     expect(must(setClipLayout(next, id, { ...FULL_LAYOUT, keys: [A, B] }))).toBe(next)
@@ -292,7 +293,8 @@ describe('ClipInspector: Keyframes', () => {
     await wrapper.get('[data-testid=clip-layout-key-remove-0]').trigger('click')
     expect(layout()?.keys).toEqual([key(6, 0.2, 0.5, 0.75)])
     await wrapper.get('[data-testid=clip-layout-key-remove-0]').trigger('click')
-    expect(layout()).toEqual({ x: 0.2, y: 0.5, scale: 0.75, opacity: 1 })
+    // Die Lage von früher wurde beim ersten Ändern frei umgerechnet (Bild blieb, wo es war).
+    expect(layout()).toEqual({ x: 0.2, y: 0.5, scale: 0.75, opacity: 1, free: true })
 
     // Abspielkopf neben dem Clip: kein Keyframe möglich.
     store.seek(0)

@@ -443,8 +443,10 @@ export function compileTimeline(doc: RenderDoc, opts: CompileOptions): CompiledT
           `setsar=1[${pip}];` +
             `color=c=black@0:s=${size}:r=${fps},format=yuva420p[${canvas}];` +
             `[${canvas}][${pip}]overlay=` +
-            `x='max(0,min(W-w,(${curve((k) => k.x)})*W-w/2))':` +
-            `y='max(0,min(H-h,(${curve((k) => k.y)})*H-h/2))':` +
+            (l.free
+              ? `x='(${curve((k) => k.x)})*W-w/2':y='(${curve((k) => k.y)})*H-h/2':`
+              : `x='max(0,min(W-w,(${curve((k) => k.x)})*W-w/2))':` +
+                `y='max(0,min(H-h,(${curve((k) => k.y)})*H-h/2))':`) +
             'format=auto:shortest=1:eval=frame',
           'setsar=1',
         ]
@@ -471,6 +473,23 @@ export function compileTimeline(doc: RenderDoc, opts: CompileOptions): CompiledT
       // (x, y) legen (ganz im Bild), der Rest bleibt durchsichtig.
       const boxW = Math.max(2, Math.round((width * l.scale) / 2) * 2)
       const boxH = Math.max(2, Math.round((height * l.scale) / 2) * 2)
+      if (l.free) {
+        // Frei: Das Bild darf über den Rand ragen. `pad` kann das nicht, darum
+        // liegt es auf einer durchsichtigen Fläche im Projektformat.
+        const pip = label('pip')
+        const canvas = label('cv')
+        return [
+          ...head,
+          `scale=${boxW}:${boxH}:force_original_aspect_ratio=decrease:force_divisible_by=2`,
+          'format=yuva420p',
+          ...(l.opacity < 1 ? [`lut=a=val*${num(l.opacity)}`] : []),
+          `setsar=1[${pip}];` +
+            `color=c=black@0:s=${size}:r=${fps},format=yuva420p[${canvas}];` +
+            `[${canvas}][${pip}]overlay=` +
+            `x='${num(l.x)}*W-w/2':y='${num(l.y)}*H-h/2':format=auto:shortest=1`,
+          'setsar=1',
+        ]
+      }
       return [
         ...head,
         `scale=${boxW}:${boxH}:force_original_aspect_ratio=decrease:force_divisible_by=2`,

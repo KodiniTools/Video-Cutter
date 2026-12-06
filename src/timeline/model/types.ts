@@ -98,14 +98,21 @@ export interface ClipTransition {
 /**
  * Lage eines Video-Clips im Bild (Bild-in-Bild). Fehlt sie, füllt der Clip das
  * Projektformat. `scale` ist der Anteil des Projektformats, in den das Bild
- * eingepasst wird; `x`/`y` sind die Mitte als Anteile [0, 1] (das Bild bleibt
- * dabei ganz im Projektformat); `opacity` ist die Deckkraft.
+ * eingepasst wird; `x`/`y` sind die Mitte als Anteile des Projektformats;
+ * `opacity` ist die Deckkraft.
  */
 export interface ClipLayout {
   x: number
   y: number
   scale: number
   opacity: number
+  /**
+   * `true`: Die Mitte liegt frei, auch so, dass das Bild über den Rand hinausragt
+   * (x/y von −0,5 bis 1,5), und auch ein Clip in voller Größe lässt sich
+   * verschieben. Fehlt es (Lagen von früher), liegt x/y in [0, 1] und das Bild
+   * bleibt ganz im Projektformat.
+   */
+  free?: true
   /**
    * Keyframes, nach Zeit aufsteigend: Mitte, Größe und Deckkraft ändern sich
    * dazwischen gleichmäßig, davor und dahinter gilt der erste bzw. letzte.
