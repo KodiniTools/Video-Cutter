@@ -105,6 +105,11 @@ export interface DocLayout {
   keys?: DocLayoutKey[]
   /** `smooth`: Zwischen den Keyframes sanft anlaufen und abbremsen statt gleichmäßig. */
   ease?: 'smooth'
+  /**
+   * Frei: Die Mitte (x/y von −0,5 bis 1,5) gilt, wie sie ist; das Bild darf über
+   * den Rand ragen, auch in voller Größe. Ohne: x/y in [0, 1], das Bild bleibt ganz im Format.
+   */
+  free?: true
 }
 
 /** Keyframe der Lage: `at` ist die Zeit in der Quelle. */
@@ -121,6 +126,9 @@ export const MAX_LAYOUT_KEYS = 32
 
 /** Kleinste Größe eines Clips im Bild (wie im Editor). */
 export const MIN_LAYOUT_SCALE = 0.05
+/** Grenzen der Mitte einer freien Lage (das Bild kann ganz aus dem Format geschoben werden). */
+export const LAYOUT_POS_MIN = -0.5
+export const LAYOUT_POS_MAX = 1.5
 
 export interface DocVideoClip extends DocClipBase {
   kind: 'video' | 'still'
@@ -773,10 +781,14 @@ export function parseTimelineDoc(
         let layout: DocLayout | null = null
         if (rc.layout !== undefined && rc.layout !== null) {
           const l = rc.layout
+          const free = isObject(l) && l.free === true
+          const pos = (v: unknown): v is number =>
+            free ? inRange(v, LAYOUT_POS_MIN, LAYOUT_POS_MAX) : inRange(v, 0, 1)
           if (
             !isObject(l) ||
-            !inRange(l.x, 0, 1) ||
-            !inRange(l.y, 0, 1) ||
+            (l.free !== undefined && l.free !== null && typeof l.free !== 'boolean') ||
+            !pos(l.x) ||
+            !pos(l.y) ||
             !inRange(l.scale, MIN_LAYOUT_SCALE, 1) ||
             !inRange(l.opacity, 0, 1)
           )
@@ -791,8 +803,8 @@ export function parseTimelineDoc(
               if (
                 !isObject(k) ||
                 !isTime(k.at) ||
-                !inRange(k.x, 0, 1) ||
-                !inRange(k.y, 0, 1) ||
+                !pos(k.x) ||
+                !pos(k.y) ||
                 !inRange(k.scale, MIN_LAYOUT_SCALE, 1) ||
                 (k.opacity !== undefined && !inRange(k.opacity, 0, 1)) ||
                 (last !== undefined && k.at <= last.at)
@@ -812,8 +824,10 @@ export function parseTimelineDoc(
             return fail(`${cp}.layout.ease`, 'Ungültige Bewegung.')
           const fixed = keys.length > 0 ? keys[0] : (l as unknown as DocLayout)
           if (keys.length < 2) keys = []
-          // Volle Größe und Deckkraft ist dasselbe wie keine Lage.
-          if (keys.length > 0 || fixed.scale < 1 || fixed.opacity < 1)
+          // Volle Größe und Deckkraft ist dasselbe wie keine Lage (ohne `free`
+          // auch außerhalb der Mitte: Das Bild bleibt dann ohnehin ganz im Format).
+          const moved = free && (fixed.x !== 0.5 || fixed.y !== 0.5)
+          if (keys.length > 0 || fixed.scale < 1 || fixed.opacity < 1 || moved)
             layout = {
               x: fixed.x,
               y: fixed.y,
@@ -821,6 +835,7 @@ export function parseTimelineDoc(
               opacity: fixed.opacity,
               ...(keys.length > 0 ? { keys } : {}),
               ...(keys.length > 0 && l.ease === 'smooth' ? { ease: 'smooth' as const } : {}),
+              ...(free ? { free: true as const } : {}),
             }
         }
         if (rc.hold !== undefined && typeof rc.hold !== 'boolean')

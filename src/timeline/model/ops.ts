@@ -218,7 +218,11 @@ function checkClip(doc: TimelineDoc, clip: Clip): OpError | null {
   if ((clip.kind === 'video' || clip.kind === 'still') && clip.layout !== undefined) {
     const l = clip.layout
     const unit = (v: unknown) => typeof v === 'number' && v >= 0 && v <= 1
-    if (!l || !unit(l.x) || !unit(l.y) || !unit(l.opacity) || !unit(l.scale)) {
+    if (!l || (l.free !== undefined && l.free !== true)) return 'invalid-settings'
+    const pos = l.free
+      ? (v: unknown) => typeof v === 'number' && v >= LAYOUT_POS_MIN && v <= LAYOUT_POS_MAX
+      : unit
+    if (!pos(l.x) || !pos(l.y) || !unit(l.opacity) || !unit(l.scale)) {
       return 'invalid-settings'
     }
     if (l.scale < MIN_LAYOUT_SCALE) return 'invalid-settings'
@@ -228,7 +232,7 @@ function checkClip(doc: TimelineDoc, clip: Clip): OpError | null {
         return 'invalid-settings'
       for (let i = 0; i < l.keys.length; i++) {
         const k = l.keys[i]
-        if (!k || !isTime(k.at) || !unit(k.x) || !unit(k.y) || !unit(k.scale))
+        if (!k || !isTime(k.at) || !pos(k.x) || !pos(k.y) || !unit(k.scale))
           return 'invalid-settings'
         if (k.scale < MIN_LAYOUT_SCALE) return 'invalid-settings'
         if (k.opacity !== undefined && !unit(k.opacity)) return 'invalid-settings'
@@ -945,6 +949,10 @@ export function setClipColor(doc: TimelineDoc, clipId: string, color: ClipColor 
 /** Kleinste Größe eines Clips im Bild (Anteil des Projektformats). */
 export const MIN_LAYOUT_SCALE = 0.05
 
+/** Grenzen der Mitte einer freien Lage: Das Bild kann ganz aus dem Format geschoben werden. */
+export const LAYOUT_POS_MIN = -0.5
+export const LAYOUT_POS_MAX = 1.5
+
 /** Höchstzahl der Keyframes einer Lage. */
 export const MAX_LAYOUT_KEYS = 32
 
@@ -960,6 +968,10 @@ export function normalizeLayout(layout: ClipLayout | null | undefined): ClipLayo
   if (![x, y, scale, opacity].every((v) => Number.isFinite(v))) return null
   const round = (v: number) => Math.round(v * 10000) / 10000
   const unit = (v: number) => round(Math.min(1, Math.max(0, v)))
+  const free = layout.free === true
+  const pos = free
+    ? (v: number) => round(Math.min(LAYOUT_POS_MAX, Math.max(LAYOUT_POS_MIN, v)))
+    : unit
   const size = (v: number) => round(Math.min(1, Math.max(MIN_LAYOUT_SCALE, v)))
   const o = unit(opacity)
   const byTime = new Map<Time, LayoutKey>()
@@ -967,8 +979,8 @@ export function normalizeLayout(layout: ClipLayout | null | undefined): ClipLayo
     if (!k || !isTime(k.at) || ![k.x, k.y, k.scale].every((v) => Number.isFinite(v))) continue
     byTime.set(k.at, {
       at: k.at,
-      x: unit(k.x),
-      y: unit(k.y),
+      x: pos(k.x),
+      y: pos(k.y),
       scale: size(k.scale),
       opacity: typeof k.opacity === 'number' && Number.isFinite(k.opacity) ? unit(k.opacity) : o,
     })
@@ -983,11 +995,16 @@ export function normalizeLayout(layout: ClipLayout | null | undefined): ClipLayo
       opacity: first.opacity ?? o,
       keys,
       ...(layout.ease === 'smooth' ? { ease: 'smooth' as const } : {}),
+      ...(free ? { free: true as const } : {}),
     }
   }
   const s = size(scale)
-  if (s === 1 && o === 1) return null
-  return { x: unit(x), y: unit(y), scale: s, opacity: o }
+  const px = pos(x)
+  const py = pos(y)
+  // Volle Größe, mittig und deckend ist dasselbe wie keine Lage. Früher ließ
+  // sich ein Clip in voller Größe nicht verschieben: Ohne `free` zählt die Mitte dort nicht.
+  if (s === 1 && o === 1 && (!free || (px === 0.5 && py === 0.5))) return null
+  return { x: px, y: py, scale: s, opacity: o, ...(free ? { free: true as const } : {}) }
 }
 
 /**

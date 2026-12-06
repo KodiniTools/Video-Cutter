@@ -15,6 +15,8 @@ import {
   MAX_CLIP_GAIN,
   MAX_TRANSITION,
   MIN_CROP_SIZE,
+  LAYOUT_POS_MAX,
+  LAYOUT_POS_MIN,
   MIN_LAYOUT_SCALE,
   MIN_TRANSITION,
   repeatLimit,
@@ -28,6 +30,7 @@ import {
   type VideoClip,
 } from '@/timeline/model'
 import { cropPixelSize, DEFAULT_CLIP_CROP } from '@/timeline/cropFrame'
+import { clipSourceSize, layoutBox, withFreeLayout } from '@/timeline/positionFrame'
 import {
   canAddKey,
   FULL_LAYOUT,
@@ -299,18 +302,24 @@ const layoutOffset = computed(() => {
   const clip = video.value
   return clip ? Math.min(clip.duration, Math.max(0, store.playhead - clip.start)) : 0
 })
+/**
+ * Der Video-Clip mit freier Lage: Eine Lage von früher (ganz im Bild gehalten)
+ * ist umgerechnet, das Bild bleibt dabei, wo es ist. Ändern geht von hier aus.
+ */
+const layoutClip = computed(() => (video.value ? withFreeLayout(video.value, store.doc) : null))
 /** Lage am Abspielkopf (mit Keyframes: der Wert an dieser Stelle). */
 const layout = computed<ClipLayout>(() =>
-  video.value ? layoutAt(video.value, layoutOffset.value) : FULL_LAYOUT,
+  layoutClip.value ? layoutAt(layoutClip.value, layoutOffset.value) : FULL_LAYOUT,
 )
 const hasLayout = computed(() => video.value?.layout !== undefined)
-const layoutMin = (field: LayoutField) => (field === 'scale' ? MIN_LAYOUT_SCALE * 100 : 0)
-/** In voller Größe gibt es nichts zu verschieben. */
-const layoutDisabled = (field: LayoutField) =>
-  (field === 'x' || field === 'y') && layout.value.scale >= 1
+const isPosition = (field: LayoutField) => field === 'x' || field === 'y'
+/** Waagerecht/Senkrecht: −50 … 150 % (50 = Mitte), damit das Bild ganz hinausgeschoben werden kann. */
+const layoutMin = (field: LayoutField) =>
+  field === 'scale' ? MIN_LAYOUT_SCALE * 100 : isPosition(field) ? LAYOUT_POS_MIN * 100 : 0
+const layoutMax = (field: LayoutField) => (isPosition(field) ? LAYOUT_POS_MAX * 100 : 100)
 
 function onLayout(field: LayoutField, e: Event): void {
-  const clip = video.value
+  const clip = layoutClip.value
   if (!clip) return
   if (!editing) {
     store.beginGesture()
@@ -325,19 +334,34 @@ const CORNER_MARGIN = 0.03
 const CORNERS = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const
 type Corner = (typeof CORNERS)[number]
 
-/** In eine Ecke legen; ein Clip in voller Größe wird dabei auf ein Drittel verkleinert. */
+/**
+ * In eine Ecke legen; ein Clip in voller Größe wird dabei auf ein Drittel
+ * verkleinert. Der Abstand zum Rand zählt vom Bild selbst (bei einem Hochkant-
+ * Video in einem Querformat also vom schmalen Bild, nicht vom Rahmen).
+ */
 function toCorner(corner: Corner): void {
   commit()
-  const clip = video.value
+  const clip = layoutClip.value
   if (!clip) return
   const scale = layout.value.scale >= 1 ? 0.33 : layout.value.scale
-  const near = CORNER_MARGIN + scale / 2
+  const { width, height } = store.doc.settings
+  const src = clipSourceSize(clip, store.doc)
+  const box = layoutBox(
+    { x: 0.5, y: 0.5, scale, free: true },
+    src.width || width,
+    src.height || height,
+    width,
+    height,
+  )
+  const nearX = CORNER_MARGIN + box.width / 2
+  const nearY = CORNER_MARGIN + box.height / 2
+  const round = (v: number) => Math.round(v * 10000) / 10000
   store.setClipLayout(
     clip.id,
     withLayoutChange(clip, layoutOffset.value, {
       scale,
-      x: corner === 'topLeft' || corner === 'bottomLeft' ? near : 1 - near,
-      y: corner === 'topLeft' || corner === 'topRight' ? near : 1 - near,
+      x: round(corner === 'topLeft' || corner === 'bottomLeft' ? nearX : 1 - nearX),
+      y: round(corner === 'topLeft' || corner === 'topRight' ? nearY : 1 - nearY),
     }),
   )
 }
@@ -376,7 +400,7 @@ const layoutSmooth = computed(() => video.value?.layout?.ease === 'smooth')
 /** Bewegung zwischen den Keyframes: weich oder gleichmäßig. */
 function setLayoutSmooth(e: Event): void {
   commit()
-  const clip = video.value
+  const clip = layoutClip.value
   if (!clip?.layout?.keys?.length) return
   const { ease: _ease, ...rest } = clip.layout
   const smooth = (e.target as HTMLInputElement).checked
@@ -385,7 +409,7 @@ function setLayoutSmooth(e: Event): void {
 
 function addLayoutKey(): void {
   commit()
-  const clip = video.value
+  const clip = layoutClip.value
   if (clip && canKey.value) store.setClipLayout(clip.id, withKeyAt(clip, layoutOffset.value))
 }
 
@@ -395,7 +419,7 @@ function seekLayoutKey(offset: number): void {
 
 function removeLayoutKey(index: number): void {
   commit()
-  const clip = video.value
+  const clip = layoutClip.value
   if (clip) store.setClipLayout(clip.id, withoutKey(clip, index))
 }
 
@@ -739,10 +763,9 @@ onBeforeUnmount(commit)
         <span>{{ t(`timeline.clipInspector.layoutFields.${field}`) }}</span>
         <RangeSpinner
           :min="layoutMin(field)"
-          max="100"
+          :max="layoutMax(field)"
           step="1"
           :value="Math.round(layout[field] * 100)"
-          :disabled="layoutDisabled(field)"
           :reset="Math.round(FULL_LAYOUT[field] * 100)"
           :data-testid="`clip-layout-${field}`"
           @input="onLayout(field, $event)"

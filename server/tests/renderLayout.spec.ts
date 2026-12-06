@@ -95,6 +95,59 @@ describe('Bild-in-Bild: Prüfung und Filter', () => {
   })
 })
 
+const free = (over: Record<string, number> = {}) => ({
+  layout: { x: 0.5, y: 0.5, scale: 1, opacity: 1, free: true, ...over },
+})
+
+describe('freie Lage: Prüfung und Filter', () => {
+  it('nimmt die Mitte von −50 bis 150 % an, auch in voller Größe', () => {
+    expect(parsed(rawDoc(free({ x: -0.5, y: 1.5 }))).tracks[0].clips[0]).toMatchObject(
+      free({ x: -0.5, y: 1.5 }),
+    )
+    // Mittig in voller Größe ist dasselbe wie keine Lage.
+    expect(parsed(rawDoc(free())).tracks[0].clips[0]).not.toHaveProperty('layout')
+    // Ohne `free` zählt die Mitte in voller Größe nicht (wie bisher).
+    expect(parsed(rawDoc(layout({ scale: 1, x: 0.2 }))).tracks[0].clips[0]).not.toHaveProperty(
+      'layout',
+    )
+    for (const bad of [
+      free({ x: -0.6 }),
+      free({ y: 1.6 }),
+      { layout: { ...free().layout, free: 'ja' } },
+    ]) {
+      expect(parseTimelineDoc(rawDoc(bad)).ok).toBe(false)
+    }
+    const keys = [
+      { at: 0, x: -0.5, y: 0.5, scale: 1 },
+      { at: s(2), x: 1.5, y: 0.5, scale: 1 },
+    ]
+    expect(parseTimelineDoc(rawDoc({ layout: { ...free().layout, keys } })).ok).toBe(true)
+    expect(parseTimelineDoc(rawDoc(keyed(keys))).ok).toBe(false)
+  })
+
+  it('legt das Bild ohne Begrenzung auf eine durchsichtige Fläche', () => {
+    const c = compileTimeline(parsed(rawDoc(free({ x: -0.2, y: 0.75 }))), { sources })
+    expect(c.filter).toContain('scale=640:360:force_original_aspect_ratio=decrease')
+    expect(c.filter).toContain("overlay=x='-0.2*W-w/2':y='0.75*H-h/2':format=auto:shortest=1")
+    expect(c.filter).not.toContain("pad=640:360:'max(0")
+    const moving = compileTimeline(
+      parsed(
+        rawDoc({
+          layout: {
+            ...free().layout,
+            keys: [
+              { at: 0, x: -0.5, y: 0.5, scale: 1 },
+              { at: s(2), x: 1.5, y: 0.5, scale: 1 },
+            ],
+          },
+        }),
+      ),
+      { sources },
+    )
+    expect(moving.filter).not.toContain('max(0,min(W-w')
+  })
+})
+
 const keyed = (keys: unknown, over: Record<string, unknown> = {}) => ({
   layout: { x: 0.5, y: 0.5, scale: 0.25, opacity: 1, keys },
   ...over,
@@ -276,6 +329,35 @@ describe('Bild-in-Bild mit echtem FFmpeg', () => {
     expect(near(pixel(out, 630, 350), BLUE)).toBe(true)
     expect(near(pixel(out, 300, 170), RED)).toBe(true)
     expect(near(pixel(out, 100, 100), RED)).toBe(true)
+  })
+
+  it('frei: ein Bild in voller Größe nach links geschoben, rechts sieht man die Spur darunter', () => {
+    // Mitte bei 25 %: Das blaue Bild reicht von −160 bis 480 px.
+    const out = render(parsed(rawDoc(free({ x: 0.25 }))), 'free-left.mp4')
+    expect(near(pixel(out, 20, 180), BLUE)).toBe(true)
+    expect(near(pixel(out, 460, 180), BLUE)).toBe(true)
+    expect(near(pixel(out, 500, 180), RED)).toBe(true)
+    expect(near(pixel(out, 620, 20), RED)).toBe(true)
+  })
+
+  it('frei: auf der untersten Spur nach unten geschoben, oben der Hintergrund', () => {
+    // Mitte bei 75 %: Das rote Bild reicht von 90 bis 450 px.
+    const out = render(parsed(rawDoc(null, free({ y: 0.75 }))), 'free-down.mp4')
+    expect(near(pixel(out, 320, 40), GREEN)).toBe(true)
+    expect(near(pixel(out, 320, 120), RED)).toBe(true)
+    expect(near(pixel(out, 320, 340), RED)).toBe(true)
+  })
+
+  it('frei: Keyframes schieben das Bild über den Rand hinaus', () => {
+    const keys = [
+      { at: 0, x: -0.5, y: 0.5, scale: 0.5 },
+      { at: s(2), x: 1.5, y: 0.5, scale: 0.5 },
+    ]
+    const out = render(parsed(rawDoc({ layout: { ...free().layout, keys } })), 'free-keys.mp4')
+    // Anfang: ganz links draußen; Mitte (1 s): um die Bildmitte.
+    expect(near(pixelAt(out, 0, 40, 176), RED)).toBe(true)
+    expect(near(pixelAt(out, 25, 316, 176), BLUE)).toBe(true)
+    expect(near(pixelAt(out, 25, 40, 176), RED)).toBe(true)
   })
 
   it('Deckkraft mischt mit der Spur darunter', () => {
