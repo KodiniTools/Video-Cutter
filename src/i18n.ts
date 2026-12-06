@@ -796,6 +796,14 @@ const messages = {
       label: 'Timeline',
       split: 'Teilen',
       splitTitle: 'Am Abspielkopf teilen (S)',
+      duplicate: '⧉ Duplizieren',
+      duplicateTitle:
+        'Markierte Clips mit allen Einstellungen direkt dahinter kopieren (Strg+D). Ist dort belegt, kommt die Kopie auf eine neue Spur.',
+      copy: 'Kopieren',
+      copyTitle: 'Markierte Clips kopieren, um sie am Abspielkopf einzufügen (Strg+C)',
+      paste: 'Einfügen',
+      pasteTitle:
+        'Kopierte Clips am Abspielkopf einfügen (Strg+V). Ist dort belegt, kommen sie auf eine neue Spur.',
       unlink: 'Ton lösen',
       unlinkTitle:
         'Bild und Ton des markierten Videos trennen: Danach lassen sie sich einzeln verschieben, kürzen und löschen',
@@ -2396,6 +2404,14 @@ const messages = {
       label: 'Timeline',
       split: 'Split',
       splitTitle: 'Split at the playhead (S)',
+      duplicate: '⧉ Duplicate',
+      duplicateTitle:
+        'Copy the selected clips with all settings right behind them (Ctrl+D). If that spot is taken, the copy goes on a new track.',
+      copy: 'Copy',
+      copyTitle: 'Copy the selected clips to paste them at the playhead (Ctrl+C)',
+      paste: 'Paste',
+      pasteTitle:
+        'Paste the copied clips at the playhead (Ctrl+V). If that spot is taken, they go on a new track.',
       unlink: 'Detach audio',
       unlinkTitle:
         'Separate picture and sound of the selected video: afterwards they can be moved, trimmed and deleted on their own',

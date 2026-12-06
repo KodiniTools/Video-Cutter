@@ -34,6 +34,10 @@ import {
   putAsset as putAssetOp,
   removeAsset as removeAssetOp,
   removeClip as removeClipOp,
+  collectCopies,
+  duplicateClips as duplicateClipsOp,
+  pasteClips as pasteClipsOp,
+  type ClipCopy,
   removeMarker as removeMarkerOp,
   setMarkerEffect as setMarkerEffectOp,
   removeEmptyTracks as removeEmptyTracksOp,
@@ -736,6 +740,57 @@ export const useTimelineStore = defineStore('timeline', () => {
   }
 
   /** Alle markierten Clips löschen (ein Verlaufsschritt). */
+  // --- Kopieren, Einfügen, Duplizieren ---------------------------------------
+
+  /** Kopierte Clips (samt verknüpftem Ton) für „Einfügen“; nur im Speicher, nicht im Projekt. */
+  const clipboard = ref<ClipCopy[]>([])
+  const canPaste = computed(() => clipboard.value.length > 0)
+
+  /** Markierte Clips kopieren (samt verknüpften). Ändert das Dokument nicht. */
+  function copySelection(): boolean {
+    lastError.value = null
+    if (selection.value.length === 0) return false
+    const copies = collectCopies(doc.value, selection.value)
+    if (typeof copies === 'string') {
+      lastError.value = copies
+      return false
+    }
+    // Eine eigene Momentaufnahme: Spätere Änderungen am Original wirken nicht nach.
+    clipboard.value = structuredClone(copies)
+    return copies.length > 0
+  }
+
+  /** Die neuen Clips markieren, die `run` angelegt hat (ein Verlaufsschritt). */
+  function placeAndSelect(
+    run: (d: TimelineDoc, copied: (from: string, to: string) => void) => OpResult,
+  ): boolean {
+    let created: string[] = []
+    const done = apply((d) => {
+      created = []
+      return run(d, (_from, to) => created.push(to))
+    })
+    if (done) select(created)
+    return done
+  }
+
+  /**
+   * Markierte Clips duplizieren: Die Kopien folgen direkt dahinter (alle
+   * Einstellungen übernommen) und sind danach markiert.
+   */
+  function duplicateSelection(): boolean {
+    if (selection.value.length === 0) return false
+    const ids = selection.value.slice()
+    return placeAndSelect((d, copied) => duplicateClipsOp(d, ids, { copied }))
+  }
+
+  /** Kopierte Clips am Abspielkopf einfügen; die neuen sind danach markiert. */
+  function pasteAtPlayhead(): boolean {
+    if (clipboard.value.length === 0) return false
+    const copies = clipboard.value
+    const at = playhead.value
+    return placeAndSelect((d, copied) => pasteClipsOp(d, copies, at, { copied }))
+  }
+
   function removeSelection(opts: { ripple?: boolean } = {}): boolean {
     if (selection.value.length === 0) return false
     return apply((current) => {
@@ -975,6 +1030,10 @@ export const useTimelineStore = defineStore('timeline', () => {
     dragTrimTo,
     dragStretchTo,
     removeSelection,
+    canPaste,
+    copySelection,
+    duplicateSelection,
+    pasteAtPlayhead,
     nudgeSelection,
     select,
     toggleSelected,
