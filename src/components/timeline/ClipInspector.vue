@@ -19,6 +19,7 @@ import {
   LAYOUT_POS_MIN,
   MIN_LAYOUT_SCALE,
   MIN_TRANSITION,
+  findClip,
   repeatLimit,
   secondsToTime,
   timeToSeconds,
@@ -30,6 +31,8 @@ import {
   type VideoClip,
 } from '@/timeline/model'
 import { cropPixelSize, DEFAULT_CLIP_CROP } from '@/timeline/cropFrame'
+import { FACES_UNSUPPORTED, fetchFaces } from '@/lib/facesApi'
+import { reframeCrop, reframeWindow } from '@/timeline/reframe'
 import { clipSourceSize, layoutBox, withFreeLayout } from '@/timeline/positionFrame'
 import {
   canAddKey,
@@ -267,6 +270,84 @@ function toggleCropPicker(): void {
   if (!v.crop) store.setClipCrop(v.id, DEFAULT_CLIP_CROP)
   store.cropEditing = v.id
 }
+
+// --- Gesicht mitführen (automatisch ins Projektformat) ----------------------------
+
+/** Kann der Clip das Projektformat durch einen Ausschnitt füllen (Format weicht ab)? */
+const canFollow = computed(() => {
+  const v = video.value
+  const asset = v ? store.doc.assets[v.asset] : undefined
+  if (!asset?.width || !asset.height) return false
+  return reframeWindow({ width: asset.width, height: asset.height }, store.doc.settings) !== null
+})
+/** Folgt der Ausschnitt schon einem Gesicht? Dann so viele Punkte hat die Fahrt. */
+const followKeys = computed(() => video.value?.crop?.keys?.length ?? 0)
+const followBusy = ref(false)
+/** Meldung nach dem letzten Versuch (Schlüssel + Werte) samt Clip, zu dem sie gehört. */
+const followNote = ref<{
+  clipId: string
+  key: string
+  values?: Record<string, number>
+  error?: boolean
+} | null>(null)
+const followStatus = computed(() =>
+  followNote.value && followNote.value.clipId === video.value?.id ? followNote.value : null,
+)
+let followAbort: AbortController | null = null
+
+async function followFace(): Promise<void> {
+  commit()
+  const v = video.value
+  const asset = v ? store.doc.assets[v.asset] : undefined
+  if (!v || !asset || followBusy.value) return
+  const clipId = v.id
+  followAbort?.abort()
+  const abort = (followAbort = new AbortController())
+  followBusy.value = true
+  followNote.value = { clipId, key: 'followWorking' }
+  try {
+    const track = await fetchFaces(v.asset, abort.signal)
+    // Der Clip kann inzwischen geschnitten oder verschoben worden sein: neu lesen.
+    const now = findClip(store.doc, clipId)?.clip
+    if (!now || now.kind !== 'video') {
+      followNote.value = null
+      return
+    }
+    const result = reframeCrop(
+      track,
+      now,
+      { width: asset.width ?? 0, height: asset.height ?? 0 },
+      store.doc.settings,
+    )
+    if (result.kind !== 'ok') {
+      const key = { fits: 'followFits', 'no-faces': 'followNone', 'no-size': 'followNone' }
+      followNote.value = { clipId, key: key[result.kind], error: result.kind !== 'fits' }
+      return
+    }
+    if (store.cropEditing === clipId) store.cropEditing = null
+    store.setClipCrop(clipId, result.crop)
+    const share = result.total > 0 ? Math.round((result.seen / result.total) * 100) : 0
+    followNote.value = {
+      clipId,
+      key: result.crop.keys ? (share < 60 ? 'followDoneWeak' : 'followDone') : 'followStill',
+      values: { share },
+    }
+  } catch (err) {
+    if (abort.signal.aborted) return
+    const message = err instanceof Error ? err.message : ''
+    followNote.value =
+      message === FACES_UNSUPPORTED
+        ? { clipId, key: 'followOutdated', error: true }
+        : { clipId, key: 'followFailed', error: true }
+    if (message !== FACES_UNSUPPORTED) console.error('Gesicht mitführen fehlgeschlagen:', err)
+  } finally {
+    if (followAbort === abort) {
+      followAbort = null
+      followBusy.value = false
+    }
+  }
+}
+onBeforeUnmount(() => followAbort?.abort())
 
 // --- Farbkorrektur -------------------------------------------------------------
 
@@ -719,6 +800,36 @@ onBeforeUnmount(commit)
         />
         <span class="value">{{ percent(margins[side]) }} %</span>
       </label>
+      <template v-if="canFollow || followKeys > 0">
+        <button
+          type="button"
+          class="crop-pick"
+          :disabled="followBusy || !canFollow"
+          data-testid="clip-crop-follow"
+          @click="followFace"
+        >
+          {{
+            followBusy
+              ? t('timeline.clipInspector.followWorking')
+              : followKeys > 0
+                ? t('timeline.clipInspector.followAgain')
+                : t('timeline.clipInspector.follow')
+          }}
+        </button>
+        <p
+          v-if="followStatus && !followBusy"
+          class="hint"
+          :class="{ warn: followStatus.error }"
+          :role="followStatus.error ? 'alert' : 'status'"
+          data-testid="clip-crop-follow-status"
+        >
+          {{ t(`timeline.clipInspector.${followStatus.key}`, followStatus.values ?? {}) }}
+        </p>
+        <p v-if="followKeys > 0" class="hint" data-testid="clip-crop-follow-on">
+          {{ t('timeline.clipInspector.followOn', { count: followKeys }) }}
+        </p>
+        <p v-else class="hint">{{ t('timeline.clipInspector.followHint') }}</p>
+      </template>
       <button
         v-if="cropped"
         type="button"

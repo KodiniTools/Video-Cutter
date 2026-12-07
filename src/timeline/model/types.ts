@@ -77,6 +77,19 @@ export interface ClipCrop {
   y: number
   width: number
   height: number
+  /**
+   * Mitgeführter Ausschnitt („Gesicht mitführen“): Lage der linken oberen
+   * Ecke über die Quellzeit, mindestens zwei Punkte, aufsteigend. Die Größe
+   * bleibt gleich; `x`/`y` tragen die Lage des ersten Punkts.
+   */
+  keys?: CropKey[]
+}
+
+/** Lage des Ausschnitts zu einer Quellzeit. */
+export interface CropKey {
+  at: Time
+  x: number
+  y: number
 }
 
 /** Übergänge vom vorigen Clip (wie im bisherigen Editor). */
