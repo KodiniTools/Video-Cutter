@@ -202,6 +202,8 @@ aiRouter.post('/ai/transcribe', json, (req: Request, res: Response) => {
         language: t.language,
         words: t.words.length,
         text: t.words.map((w) => w.text).join(' '),
+        // Wörter mit Zeiten (s) für „Schneiden über den Text“.
+        items: t.words.map((w) => ({ start: w.start, end: w.end, text: w.text })),
       }
     } finally {
       await mediaStore.release([item.id])

@@ -57,10 +57,19 @@ export interface AiStatus {
   voice: boolean | null
 }
 
+/** Erkanntes Wort mit Zeiten (s der Quelle). */
+export interface TranscriptWord {
+  start: number
+  end: number
+  text: string
+}
+
 export interface TranscriptInfo {
   language: string
   words: number
   text: string
+  /** Wörter mit Zeiten; fehlt bei älteren Servern. */
+  items?: TranscriptWord[]
 }
 
 export interface SubtitleCue {
@@ -102,6 +111,22 @@ export function parseTranscript(data: unknown): TranscriptInfo {
     language: typeof d.language === 'string' ? d.language : '',
     words: finite(d.words) ? d.words : 0,
     text: typeof d.text === 'string' ? d.text : '',
+    ...(Array.isArray(d.items)
+      ? {
+          items: d.items
+            .filter(isRecord)
+            .filter(
+              (w) =>
+                finite(w.start) && finite(w.end) && w.end >= w.start && typeof w.text === 'string',
+            )
+            .map((w) => ({
+              start: w.start as number,
+              end: w.end as number,
+              text: (w.text as string).trim(),
+            }))
+            .filter((w) => w.text !== ''),
+        }
+      : {}),
   }
 }
 

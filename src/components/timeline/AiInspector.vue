@@ -27,6 +27,7 @@ import {
 import HighlightsPanel from './HighlightsPanel.vue'
 import PublishPanel from './PublishPanel.vue'
 import BrollPanel from './BrollPanel.vue'
+import TranscriptPanel from './TranscriptPanel.vue'
 
 /**
  * KI-Assistent des Timeline-Editors: Untertitel für den markierten Clip
@@ -505,6 +506,8 @@ async function onTranslate(): Promise<void> {
         </template>
         <p v-else class="hint">{{ t('timeline.ai.cutsHint') }}</p>
       </div>
+
+      <TranscriptPanel v-if="clip" :clip="clip" :language="language" :ready="canTranscribe" />
 
       <HighlightsPanel
         v-if="clip"

@@ -1089,6 +1089,22 @@ const messages = {
         subtitleLanguage: 'Sprache der Untertitel',
         karaoke: 'Wort für Wort hervorheben (Karaoke)',
         karaokeApply: 'Auf vorhandene Texte anwenden ({n})',
+        textCut: {
+          title: 'Schneiden über den Text',
+          open: 'Transkript bearbeiten',
+          hint: 'Zeigt das Gesprochene des markierten Clips als Text. Sie streichen Wörter oder Sätze, und der Clip wird an diesen Stellen geschnitten. Braucht nur die Spracherkennung, keine KI-Kosten.',
+          howTo:
+            'Klick auf ein Wort springt dorthin. Wörter mit der Maus markieren (Doppelklick = ein Wort) und streichen, auch mit der Taste Entf.',
+          strike: 'Markierte streichen',
+          restore: 'Markierte wiederherstellen',
+          restoreAll: 'Alle wiederherstellen',
+          skip: 'Beim Abspielen Gestrichenes überspringen',
+          summary: 'Gestrichene Stellen: {n}. Der Clip wird etwa {s} s kürzer.',
+          apply: 'Schnitte übernehmen ({n})',
+          close: 'Schließen',
+          noSpeech: 'In diesem Teil des Clips wurde keine Sprache gefunden.',
+          selectFirst: 'Bitte zuerst Wörter im Text markieren.',
+        },
         noSpeechIn:
           'Im Ton von „{name}“ wurde keine Sprache gefunden, deshalb gibt es keine Untertitel. Liegt die Sprache auf einer anderen Spur (z. B. Sprecher oder Musik), markieren Sie dort den Ton-Clip und versuchen Sie es erneut.',
         subtitlesHint:
@@ -2712,6 +2728,22 @@ const messages = {
         subtitleLanguage: 'Subtitle language',
         karaoke: 'Highlight word by word (karaoke)',
         karaokeApply: 'Apply to existing texts ({n})',
+        textCut: {
+          title: 'Cut by text',
+          open: 'Edit transcript',
+          hint: 'Shows what is spoken in the selected clip as text. You strike out words or sentences and the clip is cut at these places. Only needs speech recognition, no AI costs.',
+          howTo:
+            'Click a word to jump there. Select words with the mouse (double-click = one word) and strike them out, also with the Delete key.',
+          strike: 'Strike selected',
+          restore: 'Restore selected',
+          restoreAll: 'Restore all',
+          skip: 'Skip struck words during playback',
+          summary: 'Places struck: {n}. The clip gets about {s} s shorter.',
+          apply: 'Apply cuts ({n})',
+          close: 'Close',
+          noSpeech: 'No speech was found in this part of the clip.',
+          selectFirst: 'Please select words in the text first.',
+        },
         noSpeechIn:
           'No speech was found in the audio of “{name}”, so there are no subtitles. If the speech is on another track (e.g. narrator or music), select the audio clip there and try again.',
         subtitlesHint:
