@@ -9,6 +9,7 @@ import {
 import {
   buildCutSuggestions,
   buildSubtitleCues,
+  missingRanges,
   findPauses,
   formatWords,
   wrapSubtitle,
@@ -75,6 +76,52 @@ describe('Untertitel aus Claudes Antwort', () => {
       { start: 0, end: 1, text: 'Hallo Welt!', words: [0, 0.5] },
       { start: 3, end: 4, text: 'Zweiter Satz.', words: [3, 3.6] },
     ])
+  })
+
+  it('ergänzt übergangene Abschnitte aus den erkannten Wörtern, außer gemeldete Erfindungen', () => {
+    // Strophe, Refrain (von Claude übergangen), erfundener Satz, Schluss.
+    const song = [
+      w(0, 0.4, 'prva'),
+      w(0.5, 0.9, 'strofa'),
+      w(5, 5.4, 'na'),
+      w(5.5, 5.9, 'zidu'),
+      w(6, 6.4, 'ne'),
+      w(6.5, 7, 'blijedi'),
+      w(9, 9.4, 'da'),
+      w(9.5, 9.9, 'je'),
+      w(10, 10.5, 'moja'),
+      w(14, 14.3, 'hvala'),
+      w(14.4, 14.7, 'na'),
+      w(14.8, 15.2, 'gledanju'),
+      w(20, 20.5, 'kraj'),
+    ]
+    const raw = {
+      cues: [
+        { from: 0, to: 1, text: 'Prva strofa' },
+        { from: 12, to: 12, text: 'Kraj' },
+      ],
+      skipped: [{ from: 9, to: 11 }],
+    }
+    const plain = buildSubtitleCues(song, raw, 25, 100)
+    expect(plain.cues.map((c) => c.text)).toEqual(['Prva strofa', 'Kraj'])
+    expect(plain.filled).toBe(0)
+    const r = buildSubtitleCues(song, raw, 25, 100, 300, true)
+    expect(r.filled).toBe(2)
+    // Nach der Pause von 2 s beginnt ein neuer Untertitel; Wortzeiten für Karaoke.
+    expect(r.cues).toEqual([
+      { start: 0, end: 1, text: 'Prva strofa', words: [0, 0.5] },
+      { start: 5, end: 7, text: 'na zidu ne blijedi', words: [5, 5.5, 6, 6.5] },
+      { start: 9, end: 10.5, text: 'da je moja', words: [9, 9.5, 10] },
+      { start: 20, end: 21, text: 'Kraj', words: [20] },
+    ])
+    // Einzelne ausgelassene Füllwörter bleiben weg.
+    expect(
+      missingRanges(song, [
+        { from: 0, to: 10 },
+        { from: 12, to: 12 },
+      ]),
+    ).toEqual([])
+    expect(missingRanges(song, [{ from: 0, to: 12 }])).toEqual([])
   })
 
   it('verwirft ungültige Indizes, begrenzt Anzahl und Videoende', () => {

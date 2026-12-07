@@ -43,7 +43,7 @@ describe('aiApi: Ergebnisse prüfen', () => {
         cues: [{ start: 1, end: 2, text: 'ok' }, { start: 2, end: 1, text: 'x' }, null],
         truncated: true,
       }),
-    ).toEqual({ cues: [{ start: 1, end: 2, text: 'ok' }], truncated: true })
+    ).toEqual({ cues: [{ start: 1, end: 2, text: 'ok' }], truncated: true, filled: 0 })
     expect(
       parseSuggestions({
         suggestions: [

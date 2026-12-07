@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { neighbourMarker } from '@/timeline/markers'
+import { inheritedKaraoke } from '@/timeline/karaoke'
 import {
   addMarker as addMarkerOp,
   bindClipsToMarker as bindClipsToMarkerOp,
@@ -378,7 +379,9 @@ export const useTimelineStore = defineStore('timeline', () => {
    * eine) und markieren. Liefert die ID des neuen Clips oder `null`.
    */
   function addText(data: Record<string, unknown>, duration: Time): string | null {
-    return addOverlay('text', data, duration, 'T')
+    // Nutzen die Texte ringsum die Wort-für-Wort-Hervorhebung, gilt sie auch hier.
+    const karaoke = inheritedKaraoke(doc.value, playhead.value)
+    return addOverlay('text', { ...karaoke, ...data }, duration, 'T')
   }
 
   /** Form, Symbol oder Emoji am Abspielkopf anlegen und markieren (wie `addText`). */

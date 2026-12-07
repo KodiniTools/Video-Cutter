@@ -130,7 +130,12 @@ export function parseTranscript(data: unknown): TranscriptInfo {
   }
 }
 
-export function parseSubtitles(data: unknown): { cues: SubtitleCue[]; truncated: boolean } {
+export function parseSubtitles(data: unknown): {
+  cues: SubtitleCue[]
+  truncated: boolean
+  /** Untertitel, die der Server aus den erkannten Wörtern ergänzt hat. */
+  filled: number
+} {
   const d = isRecord(data) ? data : {}
   const list = Array.isArray(d.cues) ? d.cues : []
   const cues = list
@@ -147,7 +152,8 @@ export function parseSubtitles(data: unknown): { cues: SubtitleCue[]; truncated:
       if (Array.isArray(c.words) && c.words.every(finite)) cue.words = c.words as number[]
       return cue
     })
-  return { cues, truncated: d.truncated === true }
+  const filled = finite(d.filled) && (d.filled as number) > 0 ? Math.floor(d.filled as number) : 0
+  return { cues, truncated: d.truncated === true, filled }
 }
 
 /**

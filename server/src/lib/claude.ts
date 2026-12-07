@@ -99,7 +99,9 @@ function subtitleTask(target: SubtitleTarget, language: string): string {
   return `Create subtitles in ${lang}.
 
 Rules:
-- Each cue covers a contiguous word range: "from" is the index of its first word, "to" the index of its last word. Cues are in order and do not overlap. Every spoken word belongs to exactly one cue; skip only hallucinated phrases.
+- Each cue covers a contiguous word range: "from" is the index of its first word, "to" the index of its last word. Cues are in order and do not overlap. Every spoken or sung word belongs to exactly one cue.
+- The recording can be a song. Sung lyrics are spoken words. Lines that return (chorus, refrain, repeated verses) are real: give every repetition its own cue, never leave a passage out because it was heard before.
+- Leave out only phrases the speech recognition invented (for example "thanks for watching" or subtitle credits over music or silence). List each of those word ranges in "skipped"; an empty list if there are none.
 - At most 2 lines per cue and about 42 characters per line; put a line break as "\\n" between the lines. A cue should usually last 1 to 7 seconds; split at natural pauses and sentence boundaries.
 - Fix recognition errors, spelling, capitalization and punctuation. Leave out filler words (uh, um, äh, ähm) and false starts.${
     target === 'original'
@@ -131,8 +133,17 @@ const SUBTITLE_SCHEMA = {
         additionalProperties: false,
       },
     },
+    skipped: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { from: { type: 'integer' }, to: { type: 'integer' } },
+        required: ['from', 'to'],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ['cues'],
+  required: ['cues', 'skipped'],
   additionalProperties: false,
 }
 
@@ -296,9 +307,69 @@ export function wrapSubtitle(text: string, maxLine = 42): string {
   return best < 0 ? one : `${one.slice(0, best)}\n${one.slice(best + 1)}`
 }
 
+/** Ab so vielen Wörtern in Folge gilt ein Stück ohne Untertitel als ausgelassen. */
+const FILL_MIN_WORDS = 3
+/** Ergänzte Untertitel: neue Zeile nach dieser Pause (s), Länge (Zeichen) bzw. Dauer (s). */
+const FILL_GAP = 0.8
+const FILL_CHARS = 60
+const FILL_SECONDS = 6
+
+/**
+ * Wort-Bereiche, die in keinem Untertitel liegen und die Claude nicht als
+ * erfunden gemeldet hat, in Untertitel-Stücke zerlegt (Text = erkannte Wörter).
+ * So fehlt kein Abschnitt, wenn Claude einen übergeht (z. B. einen Refrain).
+ */
+export function missingRanges(
+  words: Word[],
+  covered: ReadonlyArray<{ from: number; to: number }>,
+): { from: number; to: number; text: string }[] {
+  const used = new Array<boolean>(words.length).fill(false)
+  for (const r of covered) {
+    for (let i = Math.max(0, r.from); i <= Math.min(words.length - 1, r.to); i++) used[i] = true
+  }
+  const out: { from: number; to: number; text: string }[] = []
+  let i = 0
+  while (i < words.length) {
+    if (used[i]) {
+      i++
+      continue
+    }
+    let end = i
+    while (end + 1 < words.length && !used[end + 1]) end++
+    if (end - i + 1 >= FILL_MIN_WORDS) {
+      let from = i
+      let chars = 0
+      for (let k = i; k <= end; k++) {
+        chars += words[k].text.trim().length + 1
+        const last = k === end
+        const split =
+          last ||
+          words[k + 1].start - words[k].end > FILL_GAP ||
+          chars >= FILL_CHARS ||
+          words[k + 1].end - words[from].start > FILL_SECONDS
+        if (!split) continue
+        const text = wrapSubtitle(
+          words
+            .slice(from, k + 1)
+            .map((w) => w.text.trim())
+            .filter(Boolean)
+            .join(' '),
+        )
+        if (text) out.push({ from, to: k, text })
+        from = k + 1
+        chars = 0
+      }
+    }
+    i = end + 1
+  }
+  return out
+}
+
 /**
  * Baut aus Claudes Antwort gültige Untertitel: Zeiten aus den Wort-Indizes,
- * sortiert, ohne Überlappung, Mindestdauer, auf `maxCues` begrenzt.
+ * sortiert, ohne Überlappung, Mindestdauer, auf `maxCues` begrenzt. Mit
+ * `fill` werden übergangene Abschnitte aus den erkannten Wörtern ergänzt
+ * (`filled` zählt sie); das geht nur in der gesprochenen Sprache.
  */
 export function buildSubtitleCues(
   words: Word[],
@@ -306,22 +377,31 @@ export function buildSubtitleCues(
   duration: number,
   maxCues: number,
   maxTextLength = 300,
-): { cues: SubtitleCue[]; truncated: boolean } {
+  fill = false,
+): { cues: SubtitleCue[]; truncated: boolean; filled: number } {
   const list = isRecord(raw) && Array.isArray(raw.cues) ? raw.cues : []
   const total = duration > 0 ? duration : Infinity
-  const ranges = list
+  const fromClaude = list
     .filter(isRecord)
     .map((c) => {
       const from = intOr(c.from, -1)
       const to = intOr(c.to, -1)
       const text = typeof c.text === 'string' ? wrapSubtitle(c.text).slice(0, maxTextLength) : ''
-      return { from, to: Math.max(from, to), text }
+      return { from, to: Math.max(from, to), text, filled: false }
     })
     .filter((c) => c.text && c.from >= 0 && c.from < words.length)
     .map((c) => ({ ...c, to: Math.min(c.to, words.length - 1) }))
-    .sort((a, b) => a.from - b.from)
+  const skipped = (isRecord(raw) && Array.isArray(raw.skipped) ? raw.skipped : [])
+    .filter(isRecord)
+    .map((r) => ({ from: intOr(r.from, -1), to: intOr(r.to, -1) }))
+    .filter((r) => r.from >= 0 && r.to >= r.from)
+  const extra = fill
+    ? missingRanges(words, [...fromClaude, ...skipped]).map((r) => ({ ...r, filled: true }))
+    : []
+  const ranges = [...fromClaude, ...extra].sort((a, b) => a.from - b.from)
 
   const cues: SubtitleCue[] = []
+  let filled = 0
   for (let i = 0; i < ranges.length; i++) {
     const r = ranges[i]
     const start = Math.min(words[r.from].start, total)
@@ -337,8 +417,9 @@ export function buildSubtitleCues(
       round3(Math.min(end, Math.max(s, t))),
     )
     cues.push({ start: round3(s), end: round3(end), text: r.text, words: starts })
+    if (r.filled && cues.length <= maxCues) filled++
   }
-  return { cues: cues.slice(0, maxCues), truncated: cues.length > maxCues }
+  return { cues: cues.slice(0, maxCues), truncated: cues.length > maxCues, filled }
 }
 
 function round3(n: number): number {
@@ -425,10 +506,11 @@ export async function createSubtitles(
   duration: number,
   maxCues: number,
   signal: AbortSignal,
-): Promise<{ cues: SubtitleCue[]; truncated: boolean }> {
-  if (words.length === 0) return { cues: [], truncated: false }
+): Promise<{ cues: SubtitleCue[]; truncated: boolean; filled: number }> {
+  if (words.length === 0) return { cues: [], truncated: false, filled: 0 }
   const raw = await askClaude(words, subtitleTask(target, language), SUBTITLE_SCHEMA, signal)
-  return buildSubtitleCues(words, raw, duration, maxCues)
+  // Übersetzte Untertitel lassen sich nicht aus den erkannten Wörtern ergänzen.
+  return buildSubtitleCues(words, raw, duration, maxCues, 300, target === 'original')
 }
 
 export async function createCutSuggestions(
