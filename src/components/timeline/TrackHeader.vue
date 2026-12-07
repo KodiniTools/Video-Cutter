@@ -195,7 +195,7 @@ function cancelRename(): void {
         :aria-label="t('timeline.track.removeNamed', { name: track.name })"
         @click="emit('remove')"
       >
-        ✕
+        🗑
       </button>
     </div>
   </div>
