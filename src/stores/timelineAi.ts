@@ -186,12 +186,14 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
   /**
    * Untertitel für den Clip erzeugen und als Text-Clips einfügen (ein
    * Verlaufsschritt). Transkribiert vorher, wenn für das Medium noch kein
-   * Transkript in der gewählten Sprache vorliegt.
+   * Transkript in der gewählten Sprache vorliegt. `opts.karaoke` schaltet die
+   * Wort-für-Wort-Hervorhebung ein bzw. aus (fehlt = wie der letzte Text).
    */
   function makeSubtitles(
     clipId: string,
     language: TranscribeLanguage,
     target: SubtitleTarget,
+    opts: { karaoke?: boolean } = {},
   ): Promise<SubtitleResult> {
     return guarded(async () => {
       const before = findClip(timeline.doc, clipId)?.clip
@@ -209,12 +211,10 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
       if (!clip || (clip.kind !== 'video' && clip.kind !== 'audio') || clip.asset !== mediaId) {
         throw new Error(localizeError('Der Clip wurde inzwischen entfernt.'))
       }
-      const clips: OverlayClip[] = cuesToClips(
-        clip,
-        result.cues,
-        timeline.doc.settings.fps,
-        subtitleStyle(timeline.doc, useTextDefaultStore().value),
-      )
+      const clips: OverlayClip[] = cuesToClips(clip, result.cues, timeline.doc.settings.fps, {
+        ...subtitleStyle(timeline.doc, useTextDefaultStore().value),
+        ...(opts.karaoke !== undefined ? { karaoke: opts.karaoke } : {}),
+      })
       if (clips.length > 0 && !timeline.addOverlayClips(clips)) {
         throw new Error(localizeError('Die Untertitel konnten nicht eingefügt werden.'))
       }

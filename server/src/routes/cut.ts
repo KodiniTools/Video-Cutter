@@ -122,6 +122,7 @@ export const SERVER_FEATURES = [
   'timelineTextOpacity',
   'timelineTextSpacing',
   'timelineTextColors',
+  'timelineKaraoke',
   'timelineClipFadeOut',
   'timelineRender',
   'timelineNormalize',

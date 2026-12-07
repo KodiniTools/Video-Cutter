@@ -72,8 +72,8 @@ describe('Untertitel aus Claudes Antwort', () => {
     const { cues, truncated } = buildSubtitleCues(words, raw, 5, 100)
     expect(truncated).toBe(false)
     expect(cues).toEqual([
-      { start: 0, end: 1, text: 'Hallo Welt!' },
-      { start: 3, end: 4, text: 'Zweiter Satz.' },
+      { start: 0, end: 1, text: 'Hallo Welt!', words: [0, 0.5] },
+      { start: 3, end: 4, text: 'Zweiter Satz.', words: [3, 3.6] },
     ])
   })
 
@@ -87,14 +87,32 @@ describe('Untertitel aus Claudes Antwort', () => {
       ],
     }
     const r = buildSubtitleCues(words, raw, 3.8, 1)
-    expect(r.cues).toEqual([{ start: 0, end: 1, text: 'A' }])
+    expect(r.cues).toEqual([{ start: 0, end: 1, text: 'A', words: [0] }])
     expect(r.truncated).toBe(true)
     expect(buildSubtitleCues(words, raw, 3.8, 10).cues[1]).toEqual({
       start: 3,
       end: 3.8,
       text: 'B',
+      words: [3],
     })
     expect(buildSubtitleCues(words, null, 5, 10).cues).toEqual([])
+  })
+
+  it('Wortzeiten: gleich viele Wörter eins zu eins, sonst nach Lage im Text', () => {
+    const raw = {
+      cues: [
+        { from: 0, to: 1, text: 'Hallo,\\nWelt!' },
+        { from: 2, to: 3, text: 'Ein zweiter Satz' },
+      ],
+    }
+    const { cues } = buildSubtitleCues(words, raw, 5, 10)
+    expect(cues[0].words).toEqual([0, 0.5])
+    // Drei angezeigte Wörter auf zwei erkannte verteilt, im Bereich des Untertitels.
+    expect(cues[1].words).toHaveLength(3)
+    expect(cues[1].words[0]).toBe(3)
+    expect(cues[1].words[1]).toBeGreaterThan(3)
+    expect(cues[1].words[2]).toBeGreaterThan(cues[1].words[1])
+    expect(cues[1].words[2]).toBeLessThanOrEqual(4)
   })
 
   it('bricht lange Zeilen um, höchstens zwei Zeilen', () => {

@@ -37,6 +37,13 @@ import {
   shiftColorSpans,
   withColorSpan,
 } from '@/timeline/textColors'
+import {
+  DEFAULT_KARAOKE_COLOR,
+  KARAOKE_MODES,
+  hasWordTimes,
+  karaokeOf,
+  karaokePatches,
+} from '@/timeline/karaoke'
 
 /**
  * Einstellungen des markierten Text-Clips. Jede Änderung geht ins Dokument,
@@ -211,6 +218,23 @@ const place = (at: { x?: number; y?: number }) =>
 
 function preset(name: PositionPreset): void {
   set(place({ x: 0.5, y: POSITION_PRESETS[name] }))
+}
+
+// --- Wort für Wort hervorheben (Karaoke) -------------------------------------
+
+const karaoke = computed(() => karaokeOf(clip.value?.data ?? {}))
+/** Stammen die Wortzeiten aus der Spracherkennung und passen noch zum Text? */
+const spokenTimes = computed(() => !!clip.value && hasWordTimes(clip.value.data))
+/** Weicht ein anderer Text von dieser Einstellung ab? */
+const karaokeOthersDiffer = computed(
+  () => !!clip.value && karaokePatches(store.doc, karaoke.value).length > 0,
+)
+
+/** Einstellung dieses Textes auf alle Texte übertragen (ein Rückgängig-Schritt). */
+function applyKaraokeToAll(): void {
+  commit()
+  const patches = karaokePatches(store.doc, karaoke.value)
+  if (patches.length > 0) store.updateClipsData(patches)
 }
 
 // --- Text-Standard -----------------------------------------------------------
@@ -456,6 +480,78 @@ onBeforeUnmount(commit)
         </select>
       </label>
     </div>
+    <div class="karaoke" data-testid="text-karaoke">
+      <label class="check">
+        <input
+          type="checkbox"
+          :checked="karaoke.on"
+          data-testid="text-karaoke-toggle"
+          @change="set({ karaoke: ($event.target as HTMLInputElement).checked })"
+        />
+        <span>{{ t('text.karaoke.toggle') }}</span>
+      </label>
+      <template v-if="karaoke.on">
+        <div class="row">
+          <div class="field color">
+            <span>{{ t('text.karaoke.color') }}</span>
+            <span class="color-pair">
+              <input
+                type="color"
+                :value="karaoke.color"
+                :aria-label="t('text.karaoke.color')"
+                data-testid="text-karaoke-color"
+                @change="set({ karaokeColor: value($event) })"
+              />
+              <button
+                type="button"
+                class="reset"
+                :disabled="karaoke.color === DEFAULT_KARAOKE_COLOR"
+                :title="t('text.karaoke.reset')"
+                :aria-label="t('text.karaoke.reset')"
+                data-testid="text-karaoke-color-reset"
+                @click="set({ karaokeColor: DEFAULT_KARAOKE_COLOR })"
+              >
+                ↺
+              </button>
+            </span>
+          </div>
+          <label class="field">
+            <span>{{ t('text.karaoke.mode') }}</span>
+            <select
+              :value="karaoke.mode"
+              data-testid="text-karaoke-mode"
+              @change="set({ karaokeMode: value($event) })"
+            >
+              <option v-for="m in KARAOKE_MODES" :key="m" :value="m">
+                {{ t(`text.karaoke.modes.${m}`) }}
+              </option>
+            </select>
+          </label>
+        </div>
+        <p class="hint" data-testid="text-karaoke-status">
+          {{
+            t(
+              anim.in === 'typewriter'
+                ? 'text.karaoke.typewriter'
+                : spokenTimes
+                  ? 'text.karaoke.spoken'
+                  : 'text.karaoke.even',
+            )
+          }}
+        </p>
+      </template>
+      <div class="presets">
+        <button
+          type="button"
+          :disabled="!karaokeOthersDiffer"
+          :title="t('text.karaoke.applyAllTitle')"
+          data-testid="text-karaoke-all"
+          @click="applyKaraokeToAll"
+        >
+          {{ t('text.karaoke.applyAll') }}
+        </button>
+      </div>
+    </div>
     <div class="row">
       <label class="field">
         <span>{{ t('text.pos.x') }} {{ percent(x) }} %</span>
@@ -670,6 +766,42 @@ input[type='color']:disabled {
   background: #202020;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.karaoke {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  padding-top: var(--ds-space-3);
+  border-top: 1px solid var(--ds-border);
+}
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+.check input {
+  accent-color: var(--ds-accent);
+}
+.color-pair {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1, 4px);
+}
+.reset {
+  width: var(--ds-control-sm);
+  height: var(--ds-control-sm);
+  padding: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+.reset:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .default {
   display: flex;

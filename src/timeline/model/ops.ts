@@ -288,17 +288,28 @@ function isFadeCurve(v: unknown): v is FadeCurve {
 }
 
 /**
- * Keyframes eines Ebenen-Clips (`data.keys`, Zeit ab Clip-Anfang) um `delta`
- * verschieben: Beim Kürzen vorn und beim Teilen bleiben sie so an ihrer Stelle
+ * Keyframes und Wortzeiten eines Ebenen-Clips (`data.keys`, `data.wordTimes`,
+ * Zeit ab Clip-Anfang) um `delta` verschieben: Beim Kürzen vorn und beim Teilen bleiben sie so an ihrer Stelle
  * auf der Timeline.
  */
 function shiftDataKeys<T extends Clip>(clip: T, delta: Time): T {
-  if (!('data' in clip) || delta === 0 || !Array.isArray(clip.data.keys)) return clip
-  const keys = (clip.data.keys as unknown[]).map((k) => {
-    const at = (k as { at?: unknown } | null)?.at
-    return typeof at === 'number' ? { ...(k as object), at: at + delta } : k
-  })
-  return { ...clip, data: { ...clip.data, keys } }
+  if (!('data' in clip) || delta === 0) return clip
+  const data = { ...clip.data }
+  if (Array.isArray(data.keys)) {
+    data.keys = (data.keys as unknown[]).map((k) => {
+      const at = (k as { at?: unknown } | null)?.at
+      return typeof at === 'number' ? { ...(k as object), at: at + delta } : k
+    })
+  }
+  // Wortzeiten (Karaoke) zählen ebenfalls ab Clip-Anfang. Negativ = vor dem
+  // Anfang schon gesprochen (bleibt erhalten, falls der Clip wieder länger wird).
+  if (Array.isArray(data.wordTimes)) {
+    data.wordTimes = (data.wordTimes as unknown[]).map((t) =>
+      typeof t === 'number' ? t + delta : t,
+    )
+  }
+  if (data.keys === clip.data.keys && data.wordTimes === clip.data.wordTimes) return clip
+  return { ...clip, data }
 }
 
 function byStart(a: Clip, b: Clip): number {

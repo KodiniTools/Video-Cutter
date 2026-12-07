@@ -1,6 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { config } from '../config'
 import type { Word } from './whisper'
+import { alignWordStarts } from './karaoke'
 
 /**
  * Claude-Anbindung für Untertitel und Schnittvorschläge. Claude bekommt das
@@ -42,6 +43,11 @@ export interface SubtitleCue {
   start: number
   end: number
   text: string
+  /**
+   * Beginn jedes Wortes von `text` (s, Zeit der Quelle) für Wort-für-Wort-
+   * Untertitel; so viele Einträge wie Wörter (siehe karaoke.ts `textWords`).
+   */
+  words: number[]
 }
 
 export interface CutSuggestion {
@@ -326,7 +332,11 @@ export function buildSubtitleCues(
     const prev = cues[cues.length - 1]
     const s = prev ? Math.max(start, prev.end) : start
     if (end - s < 0.2) continue
-    cues.push({ start: round3(s), end: round3(end), text: r.text })
+    // Wortzeiten im Bereich des Untertitels halten (Beginn kann später liegen).
+    const starts = alignWordStarts(r.text, words.slice(r.from, r.to + 1)).map((t) =>
+      round3(Math.min(end, Math.max(s, t))),
+    )
+    cues.push({ start: round3(s), end: round3(end), text: r.text, words: starts })
   }
   return { cues: cues.slice(0, maxCues), truncated: cues.length > maxCues }
 }
