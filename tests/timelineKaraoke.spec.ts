@@ -15,6 +15,8 @@ import {
   hasWordTimes,
   karaokeOf,
   karaokePatches,
+  loadKaraokeChoice,
+  saveKaraokeChoice,
   textWords,
   wordTimesFor,
 } from '@/timeline/karaoke'
@@ -47,6 +49,15 @@ describe('Karaoke: Hilfsfunktionen', () => {
       mode: 'fill',
     })
     expect(karaokeOf({ karaokeColor: 'rot', karaokeMode: 'x' }).mode).toBe('word')
+  })
+
+  it('merkt sich die Wahl des KI-Assistenten (Standard: aus, Gelb)', () => {
+    localStorage.clear()
+    expect(loadKaraokeChoice()).toEqual({ on: false, color: DEFAULT_KARAOKE_COLOR, mode: 'word' })
+    saveKaraokeChoice({ on: true, color: '#00ff00', mode: 'fill' })
+    expect(loadKaraokeChoice()).toEqual({ on: true, color: '#00ff00', mode: 'fill' })
+    localStorage.setItem('videoCutter.karaoke', '{kaputt')
+    expect(loadKaraokeChoice().on).toBe(false)
   })
 
   it('Wortzeiten passen nur bei gleicher Wortzahl', () => {

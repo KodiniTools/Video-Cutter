@@ -1088,6 +1088,7 @@ const messages = {
         forClip: 'Für: {name}',
         subtitleLanguage: 'Sprache der Untertitel',
         karaoke: 'Wort für Wort hervorheben (Karaoke)',
+        karaokeApply: 'Auf vorhandene Texte anwenden ({n})',
         noSpeechIn:
           'Im Ton von „{name}“ wurde keine Sprache gefunden, deshalb gibt es keine Untertitel. Liegt die Sprache auf einer anderen Spur (z. B. Sprecher oder Musik), markieren Sie dort den Ton-Clip und versuchen Sie es erneut.',
         subtitlesHint:
@@ -2710,6 +2711,7 @@ const messages = {
         forClip: 'For: {name}',
         subtitleLanguage: 'Subtitle language',
         karaoke: 'Highlight word by word (karaoke)',
+        karaokeApply: 'Apply to existing texts ({n})',
         noSpeechIn:
           'No speech was found in the audio of “{name}”, so there are no subtitles. If the speech is on another track (e.g. narrator or music), select the audio clip there and try again.',
         subtitlesHint:
