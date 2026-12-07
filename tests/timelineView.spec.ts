@@ -316,9 +316,22 @@ describe('Timeline-Ansicht', () => {
     await v1().get('[data-action=hide]').trigger('click')
     expect(store.doc.tracks[0]).toMatchObject({ hidden: true })
 
-    // Entfernen samt Clips, rückgängig machbar.
+    // Entfernen samt Clips: erst die Warnung, Abbrechen lässt alles stehen.
+    const dialog = () => wrapper.find('[data-testid=track-remove-dialog]')
     await a1().get('[data-action=remove]').trigger('click')
+    expect(names()).toEqual(['V1', 'Titel', 'A1', 'A2'])
+    expect(dialog().text()).toContain('A1')
+    expect(wrapper.get('[data-testid=track-remove-text]').text()).toContain('2 Elemente')
+    await wrapper.get('[data-testid=track-remove-cancel]').trigger('click')
+    expect(dialog().exists()).toBe(false)
+    expect(names()).toEqual(['V1', 'Titel', 'A1', 'A2'])
+    // Bestätigen löscht die Spur; die Medien bleiben, rückgängig machbar.
+    const assets = Object.keys(store.doc.assets)
+    await a1().get('[data-action=remove]').trigger('click')
+    await wrapper.get('[data-testid=track-remove-confirm]').trigger('click')
+    expect(dialog().exists()).toBe(false)
     expect(names()).toEqual(['V1', 'Titel', 'A2'])
+    expect(Object.keys(store.doc.assets)).toEqual(assets)
     // Der Knopf ist mit der Spur verschwunden: Die Tastatur bleibt bei der Timeline.
     await nextTick()
     expect(document.activeElement).toBe(wrapper.element)

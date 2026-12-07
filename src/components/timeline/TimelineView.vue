@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { followScroll } from '@/timeline/follow'
 import TimelineClip, { type ClipGrab } from './TimelineClip.vue'
 import TrackHeader from './TrackHeader.vue'
+import TrackRemoveDialog from './TrackRemoveDialog.vue'
 import GraphicGallery from './GraphicGallery.vue'
 import MarkerEffect from './MarkerEffect.vue'
 import { addImageAsset, getImageAsset, IMAGE_ACCEPT, ImageAssetError } from '@/lib/imageAssets'
@@ -303,6 +304,30 @@ const HINTS: Partial<Record<OpError, string>> = {
   'invalid-time': 'timeline.hint.nothingAtPlayhead',
   overlap: 'timeline.hint.overlap',
   'too-many': 'timeline.hint.tooManyMarkers',
+}
+
+/** Spur, für die gerade die Warnung vor dem Löschen samt Inhalt offen ist. */
+const removing = ref<{ id: string; name: string; count: number } | null>(null)
+
+/** Leere Spur sofort entfernen; hat sie Inhalt, erst warnen. */
+function askRemoveTrack(trackId: string): void {
+  const track = store.doc.tracks.find((t) => t.id === trackId)
+  if (track && track.clips.length > 0 && !track.locked) {
+    removing.value = { id: track.id, name: track.name, count: track.clips.length }
+    return
+  }
+  run(() => store.removeTrack(trackId))
+}
+
+function confirmRemoveTrack(): void {
+  const target = removing.value
+  removing.value = null
+  if (target) run(() => store.removeTrack(target.id))
+}
+
+function cancelRemoveTrack(): void {
+  removing.value = null
+  void nextTick(() => root.value?.focus())
 }
 
 function run(command: () => boolean): void {
@@ -1157,7 +1182,7 @@ function onKeydown(event: KeyboardEvent): void {
               "
               @update="(patch) => run(() => store.updateTrack(track.id, patch))"
               @move="(delta) => run(() => store.moveTrack(track.id, index + delta))"
-              @remove="run(() => store.removeTrack(track.id))"
+              @remove="askRemoveTrack(track.id)"
             />
           </div>
           <div
@@ -1199,6 +1224,13 @@ function onKeydown(event: KeyboardEvent): void {
         ></div>
       </div>
     </div>
+    <TrackRemoveDialog
+      v-if="removing"
+      :name="removing.name"
+      :count="removing.count"
+      @confirm="confirmRemoveTrack"
+      @cancel="cancelRemoveTrack"
+    />
   </section>
 </template>
 
