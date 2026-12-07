@@ -12,16 +12,25 @@ function siteMetaPlugin(): Plugin {
     name: 'kodini-site-meta',
     transformIndexHtml(html) {
       let meta: { title?: string; description?: string } = {}
+      let h1 = ''
       try {
-        meta =
-          JSON.parse(readFileSync(new URL('./src/content/site.json', import.meta.url), 'utf8'))
-            .meta ?? {}
+        const json = JSON.parse(
+          readFileSync(new URL('./src/content/site.json', import.meta.url), 'utf8'),
+        )
+        meta = json.meta ?? {}
+        h1 = String(json.texts?.de?.app?.title ?? '').trim()
       } catch {
         return html
       }
       const esc = (s: string) =>
         s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;')
       let out = html
+      // Statische H1 folgt dem im Designer gesetzten deutschen App-Titel.
+      if (h1)
+        out = out.replace(
+          /(<div id="app"><h1>)[^<]*(<\/h1>)/,
+          (_m, a: string, b: string) => `${a}${esc(h1)}${b}`,
+        )
       if (meta.title && meta.title.trim())
         out = out.replace(/<title>[^<]*<\/title>/, `<title>${esc(meta.title.trim())}</title>`)
       if (meta.description && meta.description.trim())
