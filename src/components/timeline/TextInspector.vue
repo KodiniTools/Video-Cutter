@@ -27,6 +27,7 @@ import { useTimelineStore } from '@/stores/timeline'
 import { useTextDefaultStore } from '@/stores/textDefault'
 import { matchesTextDefault, textDefaultPatches } from '@/timeline/textDefault'
 import OverlayKeys from './OverlayKeys.vue'
+import { scrollIntoContainer } from '@/lib/scrollIntoContainer'
 import { graphicMotionAt, withGraphicChange } from '@/timeline/graphicKeys'
 import {
   charCount,
@@ -146,6 +147,23 @@ function onText(e: Event): void {
 const spans = computed(() => parseColorSpans(clip.value?.data.colorSpans, charCount(text.value)))
 const pieces = computed(() => colorPieces(text.value, spans.value))
 const textarea = ref<HTMLTextAreaElement | null>(null)
+const section = ref<HTMLElement | null>(null)
+
+/**
+ * Wird ein Text-Clip markiert oder in der Timeline erneut angeklickt,
+ * scrollt die Seitenleiste zum Feld „Text bearbeiten“, wenn der Textinhalt
+ * nicht schon ganz sichtbar ist. Tippen, Regler und Rückgängig ändern die
+ * Auswahl nicht und scrollen deshalb nicht. Der Fokus bleibt, wo er ist.
+ */
+watch(
+  [() => store.selection, () => store.selectionReveal],
+  () => {
+    if (clip.value && section.value && textarea.value) {
+      scrollIntoContainer(textarea.value, section.value)
+    }
+  },
+  { immediate: true, flush: 'post' },
+)
 /** Markierung im Textfeld in Zeichen; leer = nichts markiert. */
 const selection = ref<{ from: number; to: number } | null>(null)
 /** Zuletzt gewählte Farbe für Markierungen. */
@@ -234,7 +252,13 @@ onBeforeUnmount(commit)
 </script>
 
 <template>
-  <section v-if="clip" class="inspector" data-testid="text-inspector" @focusout="commit">
+  <section
+    v-if="clip"
+    ref="section"
+    class="inspector"
+    data-testid="text-inspector"
+    @focusout="commit"
+  >
     <h3>{{ t('timeline.textInspector') }}</h3>
     <label class="field">
       <span>{{ t('text.content') }}</span>

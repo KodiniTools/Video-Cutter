@@ -115,6 +115,11 @@ export const useTimelineStore = defineStore('timeline', () => {
   const playhead = ref<Time>(0)
   /** IDs der markierten Clips. */
   const selection = ref<string[]>([])
+  /**
+   * Zählt Klicks auf einen Clip in der Timeline, auch auf einen schon
+   * markierten. Die Seitenleiste zeigt dann das passende Feld.
+   */
+  const selectionReveal = ref(0)
   /** Zoom in Pixel je Sekunde. */
   const zoom = ref(DEFAULT_ZOOM)
   const snapping = ref(true)
@@ -873,6 +878,11 @@ export const useTimelineStore = defineStore('timeline', () => {
   /** Markierte Clips (wieder) verknüpfen: Sie wandern künftig gemeinsam. */
   const linkSelection = () => apply((d) => linkClipsOp(d, selection.value))
 
+  /** Ein Clip wurde in der Timeline angeklickt (siehe `selectionReveal`). */
+  function revealSelection(): void {
+    selectionReveal.value++
+  }
+
   function selectAll(): void {
     select(doc.value.tracks.flatMap((t) => t.clips.map((c) => c.id)))
   }
@@ -979,6 +989,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     doc,
     playhead,
     selection,
+    selectionReveal,
     zoom,
     snapping,
     playing,
@@ -1039,6 +1050,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     toggleSelected,
     selectClip,
     selectAll,
+    revealSelection,
     seek,
     togglePlay,
     addText,
