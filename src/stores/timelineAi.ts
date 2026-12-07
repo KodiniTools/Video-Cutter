@@ -3,6 +3,7 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef } from 'vue'
 import {
   AI_CANCELLED,
+  AI_UNSUPPORTED,
   fetchAiStatus,
   parseBrollSuggestions,
   parseHighlights,
@@ -45,6 +46,7 @@ import {
   type ChapterMarkerResult,
 } from '@/timeline/publish'
 import { useTimelineStore } from './timeline'
+import { clipWords, removedRanges, type ClipWord, type TimedWord } from '@/timeline/textCut'
 
 export type TimelineAiTask =
   'transcribe' | 'subtitles' | 'translate' | 'cuts' | 'highlights' | 'publish' | 'broll'
@@ -177,10 +179,114 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
   const onProgress = (p: number) => (progress.value = p)
 
   async function transcribe(mediaId: string, language: TranscribeLanguage): Promise<void> {
-    await step('transcribe', () =>
+    const info = await step('transcribe', () =>
       runAiJob('transcribe', { mediaId, language }, parseTranscript, onProgress),
     )
     transcribed.value = { ...transcribed.value, [mediaId]: language }
+    // Wörter mit Zeiten merken (ältere Server liefern sie nicht).
+    const next = { ...mediaWords.value }
+    if (info.items) next[mediaId] = info.items
+    else delete next[mediaId]
+    mediaWords.value = next
+  }
+
+  // --- Schneiden über den Text --------------------------------------------------
+
+  /** Wörter des Transkripts je Medium (aus der letzten Erkennung dieser Sitzung). */
+  const mediaWords = shallowRef<Record<string, TimedWord[]>>({})
+  /** Geöffnetes Transkript: Clip, Medium und die gestrichenen Wörter (Index im Medium). */
+  const transcriptEdit = ref<{ clipId: string; mediaId: string; removed: number[] } | null>(null)
+  /** Beim Abspielen die gestrichenen Wörter überspringen (so klingt es geschnitten). */
+  const transcriptSkip = ref(true)
+
+  /** Clip des geöffneten Transkripts, solange es ihn mit demselben Medium noch gibt. */
+  function transcriptClip() {
+    const current = transcriptEdit.value
+    const clip = current ? findClip(timeline.doc, current.clipId)?.clip : undefined
+    if (!clip || (clip.kind !== 'video' && clip.kind !== 'audio')) return null
+    return clip.asset === current?.mediaId ? clip : null
+  }
+
+  /** Wörter im verwendeten Teil des Clips. */
+  const transcriptWords = computed<ClipWord[]>(() => {
+    const clip = transcriptClip()
+    const words = clip ? mediaWords.value[clip.asset] : undefined
+    return clip && words ? clipWords(clip, words) : []
+  })
+
+  /** Bereiche der gestrichenen Wörter (Sekunden der Quelle). */
+  const transcriptRanges = computed(() =>
+    removedRanges(transcriptWords.value, new Set(transcriptEdit.value?.removed ?? [])),
+  )
+
+  /** Dieselben Bereiche auf der Timeline (was nicht mehr im Clip liegt, entfällt). */
+  const transcriptTimeRanges = computed<TimeRange[]>(() => {
+    const clip = transcriptClip()
+    if (!clip) return []
+    return transcriptRanges.value.flatMap((r) => {
+      const t = sourceRangeOnTimeline(clip, r, timeline.doc.settings.fps)
+      return t ? [t] : []
+    })
+  })
+
+  /**
+   * Transkript des Clips zum Bearbeiten öffnen. Erkennt vorher die Sprache,
+   * wenn für das Medium noch keine Wörter in der gewählten Sprache vorliegen
+   * (ohne Claude, nur die Spracherkennung). Liefert die Zahl der Wörter.
+   */
+  function openTranscript(clipId: string, language: TranscribeLanguage): Promise<number> {
+    return guarded(async () => {
+      const clip = findClip(timeline.doc, clipId)?.clip
+      if (!clip || (clip.kind !== 'video' && clip.kind !== 'audio')) {
+        throw new Error(localizeError('Clip nicht gefunden.'))
+      }
+      const mediaId = clip.asset
+      transcriptEdit.value = null
+      if (transcribed.value[mediaId] !== language || !mediaWords.value[mediaId]) {
+        await transcribe(mediaId, language)
+      }
+      // Älterer Server: erkennt, liefert aber keine Wortzeiten.
+      if (!mediaWords.value[mediaId]) throw new Error(AI_UNSUPPORTED)
+      transcriptEdit.value = { clipId, mediaId, removed: [] }
+      return transcriptWords.value.length
+    })
+  }
+
+  /** Wörter streichen bzw. wiederherstellen (Index im Medium). */
+  function setWordsRemoved(indices: readonly number[], removed: boolean): void {
+    const current = transcriptEdit.value
+    if (!current) return
+    const set = new Set(current.removed)
+    for (const i of indices) {
+      if (removed) set.add(i)
+      else set.delete(i)
+    }
+    transcriptEdit.value = { ...current, removed: [...set].sort((a, b) => a - b) }
+  }
+
+  function restoreAllWords(): void {
+    if (transcriptEdit.value) transcriptEdit.value = { ...transcriptEdit.value, removed: [] }
+  }
+
+  function closeTranscript(): void {
+    transcriptEdit.value = null
+  }
+
+  /**
+   * Gestrichene Wörter aus dem Clip herausschneiden und die Lücken schließen
+   * (ein Verlaufsschritt). Danach ist das Transkript geschlossen: Der Clip
+   * besteht nun aus mehreren Teilen.
+   */
+  function applyTextCuts(): CutResult {
+    const current = transcriptEdit.value
+    if (!current) return { cut: 0, dropped: 0 }
+    const ranges = transcriptTimeRanges.value
+    const dropped = transcriptRanges.value.length - ranges.length
+    if (ranges.length > 0 && !timeline.cutClipRanges(current.clipId, ranges)) {
+      throw new Error(localizeError('Die Bereiche konnten nicht herausgeschnitten werden.'))
+    }
+    transcriptEdit.value = null
+    return { cut: ranges.length, dropped }
   }
 
   /**
@@ -352,8 +458,9 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
   /** Bereiche, die die Vorschau beim Abspielen überspringt (sortiert, zusammengefasst). */
   const skipRanges = computed<TimeRange[]>(() => {
     if (audition.value) return audition.value.skip
-    if (!skipChecked.value) return []
-    return mergeRanges(marks.value.items.filter((m) => m.checked))
+    const text = transcriptSkip.value ? transcriptTimeRanges.value : []
+    const cuts = skipChecked.value ? marks.value.items.filter((m) => m.checked) : []
+    return mergeRanges([...text, ...cuts])
   })
 
   /**
@@ -736,6 +843,16 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
     endAudition,
     clearSuggestions,
     applyCuts,
+    transcriptEdit,
+    transcriptSkip,
+    transcriptWords,
+    transcriptRanges,
+    transcriptTimeRanges,
+    openTranscript,
+    setWordsRemoved,
+    restoreAllWords,
+    closeTranscript,
+    applyTextCuts,
     highlights,
     highlightRange,
     suggestHighlights,
