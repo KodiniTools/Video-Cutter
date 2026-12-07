@@ -936,6 +936,24 @@ const messages = {
         cropPick: '✂ Bildausschnitt in der Vorschau wählen',
         cropPickDone: '✓ Ausschnitt fertig',
         cropSize: 'Ausschnitt: {width} × {height} px',
+        follow: '🙂 Gesicht mitführen (Format füllen)',
+        followAgain: '🙂 Gesicht neu mitführen',
+        followWorking: 'Gesichter werden gesucht …',
+        followHint:
+          'Füllt das Projektformat (zum Beispiel Hochformat) mit einem Ausschnitt, der dem Gesicht folgt. Die Länge des Videos bleibt gleich. Läuft auf dem eigenen Server, ohne KI-Kosten.',
+        followOn:
+          'Der Ausschnitt folgt dem Gesicht ({count} Punkte). Wer die Ränder oben ändert oder den Zuschnitt zurücksetzt, beendet das Mitführen.',
+        followDone: 'Fertig: Der Ausschnitt folgt dem Gesicht (in {share} % der Bilder erkannt).',
+        followDoneWeak:
+          'Der Ausschnitt folgt dem Gesicht, es wurde aber nur in {share} % der Bilder erkannt. Wo keines zu sehen ist, bleibt der Ausschnitt stehen. Bitte in der Vorschau prüfen.',
+        followStill:
+          'Fertig: Das Gesicht bleibt an einer Stelle, der Ausschnitt steht fest darauf (in {share} % der Bilder erkannt).',
+        followNone:
+          'In diesem Clip wurde kein Gesicht erkannt. Erkannt werden Gesichter, die in die Kamera schauen und nicht zu klein sind. Der Ausschnitt lässt sich oben von Hand wählen.',
+        followFits: 'Das Video hat schon das Format des Projekts. Es gibt nichts mitzuführen.',
+        followOutdated:
+          'Der Server kennt die Gesichtserkennung noch nicht. Bitte das Backend aktualisieren.',
+        followFailed: 'Die Gesichter konnten nicht erkannt werden. Bitte erneut versuchen.',
         color: 'Farbkorrektur',
         colorFields: { brightness: 'Helligkeit', contrast: 'Kontrast', saturation: 'Sättigung' },
         colorReset: 'Farbkorrektur zurücksetzen',
@@ -2577,6 +2595,23 @@ const messages = {
         cropPick: '✂ Choose crop in the preview',
         cropPickDone: '✓ Crop done',
         cropSize: 'Selection: {width} × {height} px',
+        follow: '🙂 Follow the face (fill the format)',
+        followAgain: '🙂 Follow the face again',
+        followWorking: 'Looking for faces …',
+        followHint:
+          'Fills the project format (for example portrait) with a crop that follows the face. The length of the video stays the same. Runs on your own server, without AI costs.',
+        followOn:
+          'The crop follows the face ({count} points). Changing the edges above or resetting the crop ends the tracking.',
+        followDone: 'Done: the crop follows the face (found in {share} % of the frames).',
+        followDoneWeak:
+          'The crop follows the face, but it was only found in {share} % of the frames. Where none is visible the crop stays put. Please check the preview.',
+        followStill:
+          'Done: the face stays in one place, the crop rests on it (found in {share} % of the frames).',
+        followNone:
+          'No face was found in this clip. Faces are found when they look at the camera and are not too small. You can choose the crop by hand above.',
+        followFits: 'The video already has the format of the project. There is nothing to follow.',
+        followOutdated: 'The server does not know face detection yet. Please update the backend.',
+        followFailed: 'The faces could not be detected. Please try again.',
         color: 'Colour correction',
         colorFields: { brightness: 'Brightness', contrast: 'Contrast', saturation: 'Saturation' },
         colorReset: 'Reset colour correction',

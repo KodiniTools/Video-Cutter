@@ -12,6 +12,7 @@ import { safeExt, ValidationError } from '../lib/validate'
 import { isMediaId, mediaStore, mediaView, StorageFullError } from '../lib/media'
 import { derivedStore, type DerivedPart } from '../lib/derived'
 import { beatStore } from '../lib/beats'
+import { faceStore } from '../lib/faceTrack'
 
 /**
  * Video-Bibliothek: Videos werden EINMAL hochgeladen und dann per ID zum
@@ -99,6 +100,9 @@ export function displayName(original: string): string {
   const clean = base.replace(/[\u0000-\u001f\u007f"]/g, '').trim()
   return (clean || 'video').slice(0, 200)
 }
+
+/** So lange wartet eine Anfrage auf die Gesichtserkennung, bevor sie 202 meldet. */
+const FACES_WAIT_MS = 20_000
 
 export const mediaRouter = Router()
 
@@ -294,6 +298,38 @@ mediaRouter.get(
     }
     if (!result) {
       res.status(404).json({ error: 'Video nicht gefunden.' })
+      return
+    }
+    res.set('Cache-Control', 'private, max-age=3600')
+    res.json(result)
+  }),
+)
+
+/**
+ * GET /api/media/:id/faces -> { step, duration, faces: [{ t, x, y, size }] }
+ * Hauptgesicht über die Zeit (ohne KI-Dienst) für „Automatisch ins
+ * Hochformat“. Wird beim ersten Abruf berechnet und gespeichert. Dauert es
+ * länger, antwortet der Server mit 202 `{ working: true }`; der Browser fragt
+ * dann erneut (die Auswertung läuft weiter).
+ */
+mediaRouter.get(
+  '/media/:id/faces',
+  asyncHandler(async (req, res) => {
+    let result
+    try {
+      result = await faceStore.get(req.params.id, FACES_WAIT_MS)
+    } catch (err) {
+      console.error(`Gesichter für ${req.params.id} fehlgeschlagen:`, err)
+      res.status(500).json({ error: 'Die Gesichter konnten nicht erkannt werden.' })
+      return
+    }
+    if (!result) {
+      res.status(404).json({ error: 'Video nicht gefunden.' })
+      return
+    }
+    if (result === 'working') {
+      res.set('Cache-Control', 'no-store')
+      res.status(202).json({ working: true })
       return
     }
     res.set('Cache-Control', 'private, max-age=3600')

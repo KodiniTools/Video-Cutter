@@ -62,7 +62,19 @@ export interface DocCrop {
   y: number
   width: number
   height: number
+  /** Mitgeführter Ausschnitt: linke obere Ecke über die Quellzeit (mind. 2). */
+  keys?: DocCropKey[]
 }
+
+/** Lage des Ausschnitts zu einer Quellzeit (µs); die Größe bleibt gleich. */
+export interface DocCropKey {
+  at: Time
+  x: number
+  y: number
+}
+
+/** So viele Punkte darf ein mitgeführter Ausschnitt höchstens haben. */
+export const MAX_CROP_KEYS = 240
 
 interface DocClipBase {
   id: string
@@ -770,6 +782,26 @@ export function parseTimelineDoc(
           if (!okCrop) return fail(`${cp}.crop`, 'Ungültiger Zuschnitt.')
           const r = c as unknown as DocCrop
           crop = { x: r.x, y: r.y, width: r.width, height: r.height }
+          if (c.keys !== undefined && c.keys !== null) {
+            const raw = c.keys
+            if (!Array.isArray(raw) || raw.length < 2 || raw.length > MAX_CROP_KEYS)
+              return fail(`${cp}.crop.keys`, 'Ungültiger mitgeführter Zuschnitt.')
+            const keys: DocCropKey[] = []
+            for (const k of raw) {
+              const okKey =
+                isObject(k) &&
+                typeof k.at === 'number' &&
+                Number.isInteger(k.at) &&
+                k.at >= 0 &&
+                (keys.length === 0 || k.at > keys[keys.length - 1].at) &&
+                inRange(k.x, 0, 1 - r.width + 1e-6) &&
+                inRange(k.y, 0, 1 - r.height + 1e-6)
+              if (!okKey) return fail(`${cp}.crop.keys`, 'Ungültiger mitgeführter Zuschnitt.')
+              const q = k as unknown as DocCropKey
+              keys.push({ at: q.at, x: q.x, y: q.y })
+            }
+            crop.keys = keys
+          }
         }
         let color: DocColor | null = null
         if (rc.color !== undefined && rc.color !== null) {

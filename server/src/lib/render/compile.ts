@@ -10,6 +10,8 @@ import {
   type DocAudioTrack,
   type DocColor,
   type DocGraphicKey,
+  type DocCrop,
+  type DocCropKey,
   type DocLayoutKey,
   type DocOverlayTrack,
   type DocVideoClip,
@@ -231,6 +233,47 @@ export function piecewiseExpr(
 }
 
 /**
+ * Wie `piecewiseExpr` (gerade Stücke, außen gehalten), aber als ausgewogener
+ * Baum statt als Kette: FFmpeg lehnt Ausdrücke ab, die etwa hundertfach
+ * verschachtelt sind, und ein mitgeführter Ausschnitt hat oft mehr Punkte.
+ */
+export function treeExpr(points: ReadonlyArray<{ at: number; value: number }>, T: string): string {
+  if (points.length === 0) return '0'
+  if (points.length === 1) return num(points[0].value)
+  const first = points[0].at
+  const last = points[points.length - 1].at
+  const C = `clip(${T},${num(first)},${num(last)})`
+  const build = (lo: number, hi: number): string => {
+    if (hi - lo === 1) {
+      const a = points[lo]
+      const b = points[hi]
+      if (a.value === b.value) return num(a.value)
+      const slope = num((b.value - a.value) / (b.at - a.at))
+      return `${num(a.value)}+(${slope})*(${C}-${num(a.at)})`
+    }
+    const mid = (lo + hi) >> 1
+    return `if(lt(${T},${num(points[mid].at)}),${build(lo, mid)},${build(mid, hi)})`
+  }
+  return build(0, points.length - 1)
+}
+
+/**
+ * Punkte eines mitgeführten Ausschnitts, die für die Quellzeit `from`–`to`
+ * nötig sind: alle dazwischen und je einer davor und danach. So bleibt der
+ * Ausdruck kurz, wenn ein langer Clip in viele Stücke geschnitten wurde.
+ */
+export function cropKeysIn(keys: readonly DocCropKey[], from: Time, to: Time): DocCropKey[] {
+  let first = 0
+  while (first + 1 < keys.length && keys[first + 1].at <= from) first++
+  let last = keys.length - 1
+  while (last - 1 >= first && keys[last - 1].at >= to) last--
+  const part = keys.slice(first, last + 1)
+  // Bewegt sich in dem Stück nichts, genügt die Lage am Anfang.
+  if (part.every((k) => k.x === part[0].x && k.y === part[0].y)) return part.slice(0, 1)
+  return part
+}
+
+/**
  * Bewegung einer Grafik aus ihren Keyframes: Ausdrücke in `t` (Zeit der
  * Timeline) für Mitte und Größe. `start` ist der Clip-Anfang in Sekunden.
  * Bleibt die Größe überall 1, entfällt das Skalieren je Bild.
@@ -395,13 +438,41 @@ export function compileTimeline(doc: RenderDoc, opts: CompileOptions): CompiledT
      * Clip ins Projektformat bringen (ohne Längenschnitt). `offset` ist die
      * Zeit im Clip, bei der das erste Bild der Eingabe liegt (für Keyframes).
      */
+    /** Zuschnitt des Clips; mit Keyframes wandert der Ausschnitt je Bild mit. */
+    const cropStep = (clip: DocVideoClip, offset: Time): string => {
+      const crop = clip.crop as DocCrop
+      const speed = clip.kind === 'still' ? 1 : clip.speed
+      // Quellzeit des ersten Bildes der Eingabe; davor liegende Punkte entfallen.
+      const from = clip.sourceIn + offset * speed
+      const keys = crop.keys
+        ? cropKeysIn(crop.keys, from, clip.sourceIn + clip.duration * speed)
+        : []
+      if (keys.length < 2) {
+        return buildCropFilter(keys.length === 1 ? { ...crop, x: keys[0].x, y: keys[0].y } : crop)
+      }
+      const T = `(${num(from / MICROS_PER_SECOND)}+t*${num(speed)})`
+      const axis = (pick: (k: DocCropKey) => number, size: 'iw' | 'ih', span: number) => {
+        const max = Math.max(0, 1 - span)
+        const pts = keys.map((k) => ({
+          at: k.at / MICROS_PER_SECOND,
+          value: Math.min(max, Math.max(0, pick(k))),
+        }))
+        return pts.every((p) => p.value === pts[0].value)
+          ? `trunc(${size}*${num(pts[0].value)}/2)*2`
+          : `'${size}*(${treeExpr(pts, T)})'`
+      }
+      return (
+        `crop=trunc(iw*${num(crop.width)}/2)*2:trunc(ih*${num(crop.height)}/2)*2:` +
+        `${axis((k) => k.x, 'iw', crop.width)}:${axis((k) => k.y, 'ih', crop.height)}`
+      )
+    }
     const fitSteps = (clip: DocVideoClip, offset: Time): string[] => {
       const head = [
         clip.kind === 'still' || clip.speed === 1
           ? 'setpts=PTS-STARTPTS'
           : `setpts=(PTS-STARTPTS)/${num(clip.speed)}`,
         `fps=${fps}`,
-        ...(clip.crop ? [buildCropFilter(clip.crop)] : []),
+        ...(clip.crop ? [cropStep(clip, offset)] : []),
         ...(clip.color ? [colorFilter(clip.color)] : []),
       ]
       const l = clip.layout

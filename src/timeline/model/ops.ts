@@ -16,6 +16,7 @@ import {
   type AudioClip,
   type Clip,
   type ClipCrop,
+  type CropKey,
   type ClipFade,
   type ClipKind,
   type FadeCurve,
@@ -909,8 +910,38 @@ export function normalizeCrop(crop: ClipCrop | null | undefined): ClipCrop | nul
   const h = round(Math.min(1, Math.max(MIN_CROP_SIZE, height)))
   const cx = round(Math.min(1 - w, Math.max(0, x)))
   const cy = round(Math.min(1 - h, Math.max(0, y)))
+  const keys = normalizeCropKeys(crop.keys, w, h)
+  if (keys) return { x: keys[0].x, y: keys[0].y, width: w, height: h, keys }
   if (cx === 0 && cy === 0 && w === 1 && h === 1) return null
   return { x: cx, y: cy, width: w, height: h }
+}
+
+/** So viele Punkte darf ein mitgeführter Ausschnitt höchstens haben (wie der Server). */
+export const MAX_CROP_KEYS = 240
+
+/**
+ * Punkte eines mitgeführten Ausschnitts der Größe `w`×`h` prüfen: ganze,
+ * aufsteigende Zeiten, Lage im Bild. Weniger als zwei brauchbare Punkte oder
+ * keine Bewegung ergeben `null` (dann gilt der feste Ausschnitt).
+ */
+function normalizeCropKeys(keys: readonly CropKey[] | undefined, w: number, h: number) {
+  if (!Array.isArray(keys)) return null
+  const round = (v: number) => Math.round(v * 10000) / 10000
+  const out: CropKey[] = []
+  for (const k of keys) {
+    if (!k || ![k.at, k.x, k.y].every((v) => Number.isFinite(v))) continue
+    const at = Math.max(0, Math.round(k.at))
+    if (out.length > 0 && at <= out[out.length - 1].at) continue
+    out.push({
+      at,
+      x: round(Math.min(1 - w, Math.max(0, k.x))),
+      y: round(Math.min(1 - h, Math.max(0, k.y))),
+    })
+    if (out.length === MAX_CROP_KEYS) break
+  }
+  if (out.length < 2) return null
+  if (out.every((k) => k.x === out[0].x && k.y === out[0].y)) return null
+  return out
 }
 
 /** Farbkorrektur in gültige Grenzen bringen; alles auf 0 (oder Ungültiges) ergibt `null`. */
@@ -1063,7 +1094,8 @@ export function setClipCrop(doc: TimelineDoc, clipId: string, crop: ClipCrop | n
       next.x === before.x &&
       next.y === before.y &&
       next.width === before.width &&
-      next.height === before.height)
+      next.height === before.height &&
+      JSON.stringify(next.keys ?? null) === JSON.stringify(before.keys ?? null))
   ) {
     return ok(doc)
   }
