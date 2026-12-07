@@ -219,6 +219,19 @@ describe('KI-Assistent im Timeline-Editor', () => {
     expect(store.lastError).toBeNull()
   })
 
+  it('übernimmt Karaoke mit Farbe und Art aus dem KI-Assistenten', async () => {
+    const { store, ai, audio } = setup()
+    await ai.makeSubtitles(audio.id, 'de', 'original', {
+      karaoke: true,
+      karaokeColor: '#ff0000',
+      karaokeMode: 'fill',
+    })
+    const data = (lane(store.doc, 'overlay') as OverlayClip[]).map((c) => c.data)
+    expect(data).toHaveLength(2)
+    for (const d of data)
+      expect(d).toMatchObject({ karaoke: true, karaokeColor: '#ff0000', karaokeMode: 'fill' })
+  })
+
   it('rechnet mit dem Stand des Clips nach dem Auftrag (Tempo geändert)', async () => {
     const { store, ai, audio } = setup()
     const pending = ai.makeSubtitles(audio.id, 'de', 'original')

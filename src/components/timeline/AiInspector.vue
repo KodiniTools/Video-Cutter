@@ -16,6 +16,14 @@ import { useTimelineStore } from '@/stores/timeline'
 import { useTimelineAiStore } from '@/stores/timelineAi'
 import { timeToSeconds, type AudioClip, type VideoClip } from '@/timeline/model'
 import { SILENCE_LEVELS, type SilenceLevel } from '@/timeline/silence'
+import {
+  DEFAULT_KARAOKE_COLOR,
+  KARAOKE_MODES,
+  karaokePatches,
+  loadKaraokeChoice,
+  saveKaraokeChoice,
+  type KaraokeMode,
+} from '@/timeline/karaoke'
 import HighlightsPanel from './HighlightsPanel.vue'
 import PublishPanel from './PublishPanel.vue'
 import BrollPanel from './BrollPanel.vue'
@@ -47,8 +55,30 @@ onMounted(() => void ai.loadStatus())
 
 const language = ref<TranscribeLanguage>('auto')
 const target = ref<SubtitleTarget>('original')
-/** Neue Untertitel Wort für Wort hervorheben (Karaoke); Standard aus. */
-const karaoke = ref(false)
+/**
+ * Wort für Wort hervorheben (Karaoke) für neue Untertitel: Schalter, Farbe und
+ * Art direkt hier, denn beim Erzeugen ist ein Ton-/Video-Clip markiert und das
+ * Text-Feld nicht offen. Die Wahl bleibt im Browser gespeichert.
+ */
+const karaokeChoice = loadKaraokeChoice()
+const karaoke = ref(karaokeChoice.on)
+const karaokeColor = ref(karaokeChoice.color)
+const karaokeMode = ref<KaraokeMode>(karaokeChoice.mode)
+watch([karaoke, karaokeColor, karaokeMode], ([on, color, mode]) =>
+  saveKaraokeChoice({ on, color, mode }),
+)
+const karaokeSettings = () => ({
+  on: karaoke.value,
+  color: karaokeColor.value,
+  mode: karaokeMode.value,
+})
+/** Texte, die von dieser Wahl abweichen (gesperrte Spuren zählen nicht). */
+const karaokeOutdated = computed(() => karaokePatches(store.doc, karaokeSettings()).length)
+/** Wahl auf alle vorhandenen Texte übertragen (ein Rückgängig-Schritt). */
+function applyKaraokeToTexts(): void {
+  const patches = karaokePatches(store.doc, karaokeSettings())
+  if (patches.length > 0) store.updateClipsData(patches)
+}
 const translateTarget = ref<TranslateTarget>('en')
 const error = ref('')
 const notice = ref('')
@@ -120,6 +150,9 @@ async function onSubtitles(): Promise<void> {
   try {
     const r = await ai.makeSubtitles(c.id, language.value, target.value, {
       karaoke: karaoke.value,
+      ...(karaoke.value
+        ? { karaokeColor: karaokeColor.value, karaokeMode: karaokeMode.value }
+        : {}),
     })
     if (r.added === 0 && r.dropped === 0) {
       notice.value = t('timeline.ai.noSpeechIn', { name })
@@ -286,6 +319,51 @@ async function onTranslate(): Promise<void> {
             />
             <span>{{ t('timeline.ai.karaoke') }}</span>
           </label>
+          <div v-if="karaoke" class="karaoke-opts" data-testid="timeline-ai-karaoke-opts">
+            <div class="karaoke-color">
+              <span>{{ t('text.karaoke.color') }}</span>
+              <input
+                v-model="karaokeColor"
+                type="color"
+                :disabled="running"
+                :aria-label="t('text.karaoke.color')"
+                data-testid="timeline-ai-karaoke-color"
+              />
+              <button
+                type="button"
+                class="reset"
+                :disabled="running || karaokeColor === DEFAULT_KARAOKE_COLOR"
+                :title="t('text.karaoke.reset')"
+                :aria-label="t('text.karaoke.reset')"
+                data-testid="timeline-ai-karaoke-color-reset"
+                @click="karaokeColor = DEFAULT_KARAOKE_COLOR"
+              >
+                ↺
+              </button>
+            </div>
+            <label class="field">
+              <span>{{ t('text.karaoke.mode') }}</span>
+              <select
+                v-model="karaokeMode"
+                :disabled="running"
+                data-testid="timeline-ai-karaoke-mode"
+              >
+                <option v-for="m in KARAOKE_MODES" :key="m" :value="m">
+                  {{ t(`text.karaoke.modes.${m}`) }}
+                </option>
+              </select>
+            </label>
+          </div>
+          <button
+            v-if="karaokeOutdated > 0"
+            type="button"
+            class="secondary"
+            :disabled="running"
+            data-testid="timeline-ai-karaoke-apply"
+            @click="applyKaraokeToTexts"
+          >
+            {{ t('timeline.ai.karaokeApply', { n: karaokeOutdated }) }}
+          </button>
           <button
             type="button"
             class="action"
@@ -610,6 +688,45 @@ select {
 }
 .karaoke input {
   accent-color: var(--ds-accent);
+}
+.karaoke-opts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--ds-space-3);
+}
+.karaoke-opts .field {
+  flex: 1 1 140px;
+}
+.karaoke-color {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  color: var(--ds-text-2);
+}
+.karaoke-color input {
+  width: var(--ds-control-sm);
+  height: var(--ds-control-sm);
+  padding: 2px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  cursor: pointer;
+}
+.reset,
+.secondary {
+  height: var(--ds-control-sm);
+  padding: 0 var(--ds-space-3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+.reset:disabled,
+.secondary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 .pause {
   display: flex;

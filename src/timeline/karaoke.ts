@@ -45,6 +45,30 @@ export function karaokeOf(data: Record<string, unknown>): KaraokeSettings {
   return { on: data.karaoke === true, color, mode }
 }
 
+const STORAGE_KEY = 'videoCutter.karaoke'
+
+/** Zuletzt im KI-Assistenten gewählte Einstellung (Standard: aus, Gelb, nur das Wort). */
+export function loadKaraokeChoice(): KaraokeSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') as unknown
+    if (raw && typeof raw === 'object') {
+      const d = raw as Record<string, unknown>
+      return karaokeOf({ karaoke: d.on, karaokeColor: d.color, karaokeMode: d.mode })
+    }
+  } catch {
+    // Kein Speicher oder kaputter Eintrag: Vorgabe.
+  }
+  return karaokeOf({})
+}
+
+export function saveKaraokeChoice(s: KaraokeSettings): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(s))
+  } catch {
+    // Ohne Speicher gilt die Wahl nur bis zum Neuladen.
+  }
+}
+
 /** Passen die gespeicherten Wortzeiten zum Text (je Wort eine Zeit)? */
 export function hasWordTimes(data: Record<string, unknown>): boolean {
   const times = data.wordTimes
