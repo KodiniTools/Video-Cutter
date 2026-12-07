@@ -226,6 +226,7 @@ function onGrab(id: string, mode: ClipGrab, event: PointerEvent): void {
   const toggle = event.ctrlKey || event.metaKey || event.shiftKey
   if (toggle) return store.selectClip(id, true)
   if (!store.selection.includes(id)) store.selectClip(id)
+  store.revealSelection()
   const loc = findClip(store.doc, id)
   if (!loc || loc.track.locked) return
   const clip = loc.clip
