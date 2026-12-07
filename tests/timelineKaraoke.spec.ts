@@ -13,6 +13,7 @@ import {
 import {
   DEFAULT_KARAOKE_COLOR,
   hasWordTimes,
+  inheritedKaraoke,
   karaokeOf,
   karaokePatches,
   loadKaraokeChoice,
@@ -167,5 +168,32 @@ describe('Karaoke: Untertitel und Bearbeiten', () => {
     const track = doc.tracks.find((t) => t.kind === 'overlay')!
     doc = must(updateTrack(doc, track.id, { locked: true }))
     expect(karaokePatches(doc, on)).toEqual([])
+  })
+
+  it('ein neuer Text übernimmt die Hervorhebung des zeitlich nächsten Textes', () => {
+    const doc = must(
+      insertOverlayClips(
+        createDoc(),
+        [
+          text('a', 0, 1, {
+            text: 'a',
+            karaoke: true,
+            karaokeColor: '#00ff00',
+            karaokeMode: 'fill',
+          }),
+          text('b', 5, 1, { text: 'b' }),
+        ],
+        'T1',
+      ),
+    )
+    const s = (sec: number) => sec * 1_000_000
+    expect(inheritedKaraoke(doc, s(1.5))).toEqual({
+      karaoke: true,
+      karaokeColor: '#00ff00',
+      karaokeMode: 'fill',
+    })
+    // Näher am Text ohne Hervorhebung: nichts übernehmen.
+    expect(inheritedKaraoke(doc, s(4.5))).toEqual({})
+    expect(inheritedKaraoke(createDoc(), 0)).toEqual({})
   })
 })

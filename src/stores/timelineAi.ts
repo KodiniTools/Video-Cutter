@@ -118,6 +118,8 @@ export interface SubtitleResult {
   dropped: number
   /** Der Server hat die Liste gekürzt (Obergrenze erreicht). */
   truncated: boolean
+  /** Davon vom Server aus den erkannten Wörtern ergänzt (von Claude übergangen). */
+  filled: number
 }
 
 export interface TranslateResult {
@@ -331,6 +333,7 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
         added: clips.length,
         dropped: result.cues.length - clips.length,
         truncated: result.truncated,
+        filled: Math.min(result.filled, clips.length),
       }
     })
   }

@@ -123,3 +123,25 @@ export function karaokePatches(
   }
   return out
 }
+
+/**
+ * Karaoke-Einstellungen für einen neuen Text bei `at`: die des zeitlich
+ * nächsten Textes, wenn der die Hervorhebung nutzt. So bekommt ein von Hand
+ * nachgetragener Untertitel dieselbe Hervorhebung wie seine Nachbarn (ohne
+ * Wortzeiten verteilt der Server die Wörter gleichmäßig). Sonst leer.
+ */
+export function inheritedKaraoke(doc: TimelineDoc, at: Time): Record<string, unknown> {
+  let best: { data: Record<string, unknown>; distance: number } | null = null
+  for (const track of doc.tracks) {
+    if (track.kind !== 'overlay') continue
+    for (const clip of track.clips) {
+      if (clip.kind !== 'text') continue
+      const end = clip.start + clip.duration
+      const distance = at < clip.start ? clip.start - at : at > end ? at - end : 0
+      if (!best || distance < best.distance) best = { data: clip.data, distance }
+    }
+  }
+  if (!best) return {}
+  const k = karaokeOf(best.data)
+  return k.on ? { karaoke: true, karaokeColor: k.color, karaokeMode: k.mode } : {}
+}

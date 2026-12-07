@@ -1129,6 +1129,8 @@ const messages = {
           'Erkennt die Sprache (dauert je nach Länge einige Minuten) und legt die Untertitel als Text-Clips auf eine Ebenen-Spur, passend zu Lage, Schnitt und Tempo des Clips. Jeder Text lässt sich danach einzeln bearbeiten.',
         subtitlesPartly:
           '{n} Untertitel eingefügt, {m} ausgelassen (außerhalb des Clips oder zu kurz).',
+        subtitlesFilled:
+          '1 davon stammt direkt aus der Spracherkennung, ohne Korrektur: bitte den Text prüfen. | {m} davon stammen direkt aus der Spracherkennung, ohne Korrektur: bitte die Texte prüfen.',
         translateHint:
           'Ersetzt alle Texte auf nicht gesperrten Spuren durch die Übersetzung. Zeit, Position und Design bleiben. Mit Rückgängig zurückholbar.',
         cutsHint:
@@ -2791,6 +2793,8 @@ const messages = {
         subtitlesHint:
           'Recognises the speech (takes a few minutes depending on length) and puts the subtitles as text clips on a layer track, matching the position, trim and speed of the clip. Each text can be edited afterwards.',
         subtitlesPartly: '{n} subtitles added, {m} left out (outside the clip or too short).',
+        subtitlesFilled:
+          '1 of them comes straight from the speech recognition, uncorrected: please check the text. | {m} of them come straight from the speech recognition, uncorrected: please check the texts.',
         translateHint:
           'Replaces all texts on unlocked tracks with the translation. Timing, position and design stay. Undo brings them back.',
         cutsHint:

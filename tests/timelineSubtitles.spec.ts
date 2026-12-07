@@ -184,6 +184,7 @@ describe('KI-Assistent im Timeline-Editor', () => {
       added: 2,
       dropped: 0,
       truncated: false,
+      filled: 0,
     })
     expect(jobs.calls.map((c) => c.action)).toEqual(['transcribe', 'subtitles'])
     expect(jobs.calls[0].body).toEqual({ mediaId: 'a', language: 'auto' })

@@ -162,6 +162,9 @@ async function onSubtitles(): Promise<void> {
     else if (r.dropped > 0) {
       notice.value = t('timeline.ai.subtitlesPartly', { n: r.added, m: r.dropped })
     } else notice.value = t('ai.subtitlesAdded', { n: r.added })
+    if (r.added > 0 && r.filled > 0) {
+      notice.value += ' ' + t('timeline.ai.subtitlesFilled', { m: r.filled }, r.filled)
+    }
   } catch (e) {
     fail(e)
   }
