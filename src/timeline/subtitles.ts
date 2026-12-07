@@ -1,5 +1,6 @@
 import { DEFAULT_TEXT_STYLE, MIN_TEXT_DURATION } from '@/lib/textOverlay'
 import type { TextDefault } from './textDefault'
+import { wordTimesFor } from './karaoke'
 import {
   clipEnd,
   createId,
@@ -17,6 +18,8 @@ export interface Cue {
   start: number
   end: number
   text: string
+  /** Beginn jedes Wortes (s der Quelle), für Wort-für-Wort-Untertitel. */
+  words?: readonly number[]
 }
 
 /** Darstellung neuer Untertitel: unten, ohne Animation. */
@@ -38,6 +41,9 @@ const STYLE_KEYS = [
   'animSpeed',
   'animOut',
   'animOutSpeed',
+  'karaoke',
+  'karaokeColor',
+  'karaokeMode',
 ]
 
 /**
@@ -89,12 +95,17 @@ export function cuesToClips(
     const from = snapToFrame(Math.max(cursor, toTimeline(cue.start)), fps)
     const to = snapToFrame(Math.min(end, toTimeline(cue.end)), fps)
     if (from < cursor || to - from < minDuration) continue
+    const text = cue.text.trim()
+    // Wortzeiten (Karaoke) in µs ab Anfang des Text-Clips, nur wenn sie passen.
+    const wordTimes = cue.words
+      ? wordTimesFor(text, cue.words.map(toTimeline), from, to - from)
+      : undefined
     out.push({
       id: ids(),
       kind: 'text',
       start: from,
       duration: to - from,
-      data: { ...style, text: cue.text.trim() },
+      data: { ...style, text, ...(wordTimes ? { wordTimes } : {}) },
     })
     cursor = to
   }

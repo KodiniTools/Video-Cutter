@@ -47,6 +47,8 @@ onMounted(() => void ai.loadStatus())
 
 const language = ref<TranscribeLanguage>('auto')
 const target = ref<SubtitleTarget>('original')
+/** Neue Untertitel Wort für Wort hervorheben (Karaoke); Standard aus. */
+const karaoke = ref(false)
 const translateTarget = ref<TranslateTarget>('en')
 const error = ref('')
 const notice = ref('')
@@ -116,7 +118,9 @@ async function onSubtitles(): Promise<void> {
   // Name jetzt festhalten: Die Markierung kann sich ändern, während der Auftrag läuft.
   const name = clipName.value
   try {
-    const r = await ai.makeSubtitles(c.id, language.value, target.value)
+    const r = await ai.makeSubtitles(c.id, language.value, target.value, {
+      karaoke: karaoke.value,
+    })
     if (r.added === 0 && r.dropped === 0) {
       notice.value = t('timeline.ai.noSpeechIn', { name })
     } else if (r.added === 0) notice.value = t('ai.noSpeech')
@@ -272,6 +276,15 @@ async function onTranslate(): Promise<void> {
               <option value="de">{{ t('ai.target.de') }}</option>
               <option value="en">{{ t('ai.target.en') }}</option>
             </select>
+          </label>
+          <label class="karaoke">
+            <input
+              v-model="karaoke"
+              type="checkbox"
+              :disabled="running"
+              data-testid="timeline-ai-karaoke"
+            />
+            <span>{{ t('timeline.ai.karaoke') }}</span>
           </label>
           <button
             type="button"
@@ -587,6 +600,16 @@ select {
   .spinner {
     animation: none;
   }
+}
+.karaoke {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+.karaoke input {
+  accent-color: var(--ds-accent);
 }
 .pause {
   display: flex;

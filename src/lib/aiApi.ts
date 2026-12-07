@@ -67,6 +67,8 @@ export interface SubtitleCue {
   start: number
   end: number
   text: string
+  /** Beginn jedes Wortes (s der Quelle); fehlt bei älteren Servern. */
+  words?: number[]
 }
 
 export interface CutSuggestion {
@@ -111,7 +113,15 @@ export function parseSubtitles(data: unknown): { cues: SubtitleCue[]; truncated:
     .filter(
       (c) => finite(c.start) && finite(c.end) && c.end > c.start && typeof c.text === 'string',
     )
-    .map((c) => ({ start: c.start as number, end: c.end as number, text: c.text as string }))
+    .map((c) => {
+      const cue: SubtitleCue = {
+        start: c.start as number,
+        end: c.end as number,
+        text: c.text as string,
+      }
+      if (Array.isArray(c.words) && c.words.every(finite)) cue.words = c.words as number[]
+      return cue
+    })
   return { cues, truncated: d.truncated === true }
 }
 

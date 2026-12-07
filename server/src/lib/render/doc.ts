@@ -659,7 +659,14 @@ export function parseTimelineDoc(
           // Sonst gleiche Regeln wie beim Einbrennen im bisherigen Editor.
           try {
             const seconds = Math.max(MIN_TEXT_DURATION, rc.duration / MICROS_PER_SECOND)
-            const [parsed] = parseTextOverlays([{ ...data, start: 0, end: seconds }], Infinity)
+            // Wortzeiten (Karaoke) kommen in µs ab Clip-Anfang, der Text rechnet in s.
+            const wordTimes = Array.isArray(data.wordTimes)
+              ? data.wordTimes.map((t) => (typeof t === 'number' ? t / MICROS_PER_SECOND : t))
+              : undefined
+            const [parsed] = parseTextOverlays(
+              [{ ...data, start: 0, end: seconds, wordTimes }],
+              Infinity,
+            )
             const text: Partial<TextOverlay> = { ...parsed }
             delete text.start
             delete text.end

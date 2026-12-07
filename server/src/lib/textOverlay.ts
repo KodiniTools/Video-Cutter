@@ -1,5 +1,12 @@
 import { ValidationError } from './validate'
 import { getCustomFont } from './customFonts'
+import {
+  DEFAULT_KARAOKE_COLOR,
+  KARAOKE_MODES,
+  wordIndexOfChars,
+  wordStarts,
+  type KaraokeMode,
+} from './karaoke'
 
 /**
  * Text-Einblendungen: Der Client schickt eine Liste von Texten (Zeitbereich,
@@ -127,6 +134,17 @@ export interface TextOverlay {
    * über die Zeit. Ersetzt `x`/`y`.
    */
   motion?: TextMotion
+  /** Wort für Wort hervorheben (Karaoke); fehlt = aus. */
+  karaoke?: TextKaraoke
+}
+
+/** Wort-für-Wort-Hervorhebung eines Textes. */
+export interface TextKaraoke {
+  /** Farbe des gesprochenen Wortes `#rrggbb`. */
+  color: string
+  mode: KaraokeMode
+  /** Beginn jedes Wortes (s ab Beginn der Einblendung), so viele wie Wörter. */
+  starts: number[]
 }
 
 /** Abschnitt eines Textes mit eigener Farbe `#rrggbb`. */
@@ -374,8 +392,33 @@ export function parseTextOverlays(raw: unknown, videoDuration: number): TextOver
       ...(opacity < 1 ? { opacity } : {}),
       ...(letterSpacing !== 0 ? { letterSpacing } : {}),
       ...(colorSpans.length > 0 ? { colorSpans } : {}),
+      ...(item.karaoke === true
+        ? { karaoke: parseKaraoke(item, text, end - start, `Text ${n}`) }
+        : {}),
     }
   })
+}
+
+/**
+ * Wort-für-Wort-Hervorhebung: Farbe und Art geprüft; Wortzeiten (`wordTimes`,
+ * s ab Beginn) gelten nur, wenn sie zum Text passen, sonst gleichmäßig
+ * verteilt (siehe karaoke.ts `wordStarts`).
+ */
+function parseKaraoke(
+  item: Record<string, unknown>,
+  text: string,
+  duration: number,
+  label: string,
+): TextKaraoke {
+  const c =
+    item.karaokeColor === undefined || item.karaokeColor === null
+      ? DEFAULT_KARAOKE_COLOR
+      : color(item.karaokeColor, `Hervorhebung von ${label}`)
+  const mode =
+    item.karaokeMode === undefined || item.karaokeMode === null
+      ? 'word'
+      : oneOf(item.karaokeMode, KARAOKE_MODES, `Hervorhebung von ${label}`)
+  return { color: c, mode, starts: wordStarts(text, item.wordTimes, duration) }
 }
 
 // --- Animations-Zeiten (identisch im Frontend, src/lib/textOverlay.ts) ------
@@ -611,7 +654,7 @@ function spacingTag(o: Pick<TextOverlay, 'letterSpacing'>, px: number): string {
 function spacedBody(
   chars: string[],
   fsp: string,
-  piece: (ch: string) => string,
+  piece: (ch: string, index: number) => string,
   colors?: CharColors,
 ): string {
   let out = ''
@@ -627,7 +670,7 @@ function spacedBody(
     const tint = want !== undefined && want !== cur ? `{\\c${want}}` : ''
     if (want !== undefined) cur = want
     const last = i + 1 === chars.length || chars[i + 1] === '\n'
-    out += tint + (fsp && last ? '{\\fsp0}' : '') + piece(ch)
+    out += tint + (fsp && last ? '{\\fsp0}' : '') + piece(ch, i)
   }
   return out
 }
@@ -651,11 +694,54 @@ function charColors(o: Pick<TextOverlay, 'text' | 'color' | 'colorSpans'>): Char
   return { base, at }
 }
 
-/** Text ohne Schreibmaschine (maskiert, mit Buchstabenabstand `fsp` und eigenen Farben). */
-function plainBody(o: TextOverlay, fsp: string): string {
+/**
+ * Text ohne Schreibmaschine (maskiert, mit Buchstabenabstand `fsp` und eigenen
+ * Farben). `offsetMs`: Zeit seit Beginn der Einblendung, zu der diese Zeile
+ * beginnt (für die Wort-für-Wort-Hervorhebung).
+ */
+function plainBody(o: TextOverlay, fsp: string, offsetMs = 0): string {
+  if (o.karaoke && o.karaoke.starts.length > 0) return karaokeBody(o, o.karaoke, fsp, offsetMs)
   const colors = charColors(o)
   if (!fsp && !colors) return escapeAssText(o.text)
   return spacedBody(Array.from(o.text), fsp, escapeChar, colors)
+}
+
+/**
+ * Wort für Wort hervorheben: Jedes Wort bekommt seine Textfarbe (oder eigene
+ * Farbe des Abschnitts) und wechselt zu seinem Beginn per `\\t` sofort in die
+ * Hervorhebungsfarbe; bei der Art `word` beim Beginn des nächsten Wortes
+ * zurück. Was bei Beginn der Zeile (`offsetMs`) schon gesprochen ist, steht
+ * gleich im passenden Zustand. Wechselt die eigene Farbe mitten im Wort,
+ * beginnt dort ein neuer Block mit denselben Zeiten.
+ */
+function karaokeBody(o: TextOverlay, k: TextKaraoke, fsp: string, offsetMs: number): string {
+  const chars = Array.from(o.text)
+  const words = wordIndexOfChars(chars)
+  const colors = charColors(o)
+  const base = assColor(o.color)
+  const hl = assColor(k.color)
+  /** Zeit in ms ab Beginn dieser Zeile. */
+  const rel = (sec: number) => Math.round(sec * 1000) - offsetMs
+  /** Sofortiger Wechsel zur Farbe `c` nach `t` ms (leer, wenn es nie dazu kommt). */
+  const switchAt = (t: number, c: string) =>
+    Number.isFinite(t) ? `\\t(${t},${t + 1},\\c${c})` : ''
+  let lastWord = -1
+  let lastColor = ''
+  return spacedBody(chars, fsp, (ch, i) => {
+    const w = words[i]
+    const normal = colors?.at[i] ?? base
+    if (w < 0 || (w === lastWord && normal === lastColor)) return escapeChar(ch)
+    lastWord = w
+    lastColor = normal
+    const on = rel(k.starts[w] ?? Infinity)
+    const off = k.mode === 'word' && w + 1 < k.starts.length ? rel(k.starts[w + 1]) : Infinity
+    let tags: string
+    // Schon vorbei (oder nie dran): Textfarbe. Schon dran: Hervorhebung.
+    if (off <= 0 || !Number.isFinite(on)) tags = `\\c${normal}`
+    else if (on <= 0) tags = `\\c${hl}${switchAt(off, normal)}`
+    else tags = `\\c${normal}${switchAt(on, hl)}${switchAt(off, normal)}`
+    return `{${tags}}${escapeChar(ch)}`
+  })
 }
 
 /** Stand der Bewegung zur Zeit `at` (s ab Beginn): zwischen Keyframes gemischt, außen gehalten. */
@@ -786,7 +872,7 @@ export function buildAssEvents(o: TextOverlay, width: number, height: number): s
     const body =
       o.animation === 'typewriter'
         ? typewriterBody(o, dur, alpha, Math.round(from * 1000), fsp)
-        : plainBody(o, fsp)
+        : plainBody(o, fsp, Math.round(from * 1000))
     lines.push(
       `Dialogue: 0,${assTime(o.start + from)},${assTime(o.start + to)},${style},,0,0,0,,` +
         `{${base}${place}${size}${fad}}${body}`,
@@ -911,7 +997,7 @@ export function buildAssLines(o: TextOverlay, width: number, height: number): st
   const tailBody =
     o.animation === 'typewriter'
       ? typewriterBody(o, dur, alpha, (splitCs - startCs) * 10, fsp)
-      : plainBody(o, fsp)
+      : plainBody(o, fsp, (splitCs - startCs) * 10)
   // Reicht das Einblenden bis hinter die Grenze (sehr kurze Texte), entfällt die erste Zeile.
   if (splitCs - startCs < MIN_MOTION_STEP * 100) return [line(o.start, o.end, out, tailBody)]
   return [line(o.start, split, anim, body), line(split, o.end, out, tailBody)]

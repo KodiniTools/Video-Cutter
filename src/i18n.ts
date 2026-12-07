@@ -341,6 +341,22 @@ const messages = {
       spanHint:
         'Einen Teil des Textes oben markieren und eine Farbe wählen. Der Rest behält die Textfarbe.',
       spanPreview: 'So sieht der Text mit den Farben aus',
+      karaoke: {
+        toggle: 'Wort für Wort hervorheben (Karaoke)',
+        color: 'Farbe des gesprochenen Wortes',
+        reset: 'Farbe zurücksetzen',
+        mode: 'Hervorhebung',
+        modes: {
+          word: 'Nur das gesprochene Wort',
+          fill: 'Gesprochenes bleibt farbig',
+        },
+        spoken: 'Die Wörter leuchten zur gesprochenen Zeit auf (aus der Spracherkennung).',
+        even: 'Keine passenden Sprechzeiten (eigener oder geänderter Text): Die Wörter leuchten gleichmäßig verteilt auf.',
+        typewriter: 'Mit der Schreibmaschine gibt es keine Hervorhebung.',
+        applyAll: 'Für alle Texte übernehmen',
+        applyAllTitle:
+          'Schaltet die Hervorhebung mit dieser Farbe und Art bei allen Texten ein bzw. aus (gesperrte Spuren bleiben).',
+      },
       opacity: 'Deckkraft',
       letterSpacing: 'Buchstabenabstand',
       styles: { outline: 'Kontur', box: 'Box', shadow: 'Schatten', none: 'Ohne' },
@@ -1071,6 +1087,7 @@ const messages = {
           'Dafür in der Timeline genau einen Clip mit Ton anklicken (ein Video oder einen Ton-Clip, nicht zusammen mit Bildern oder Texten). Danach ist der Knopf wieder frei, auch für einen neuen Versuch.',
         forClip: 'Für: {name}',
         subtitleLanguage: 'Sprache der Untertitel',
+        karaoke: 'Wort für Wort hervorheben (Karaoke)',
         noSpeechIn:
           'Im Ton von „{name}“ wurde keine Sprache gefunden, deshalb gibt es keine Untertitel. Liegt die Sprache auf einer anderen Spur (z. B. Sprecher oder Musik), markieren Sie dort den Ton-Clip und versuchen Sie es erneut.',
         subtitlesHint:
@@ -1958,6 +1975,22 @@ const messages = {
       spanHint:
         'Select part of the text above and choose a colour. The rest keeps the text colour.',
       spanPreview: 'How the text looks with its colours',
+      karaoke: {
+        toggle: 'Highlight word by word (karaoke)',
+        color: 'Colour of the spoken word',
+        reset: 'Reset colour',
+        mode: 'Highlight',
+        modes: {
+          word: 'Only the spoken word',
+          fill: 'Spoken words stay coloured',
+        },
+        spoken: 'Words light up when they are spoken (from speech recognition).',
+        even: 'No matching speech times (own or edited text): words light up evenly spread.',
+        typewriter: 'The typewriter animation has no highlight.',
+        applyAll: 'Apply to all texts',
+        applyAllTitle:
+          'Turns the highlight with this colour and style on or off for all texts (locked tracks stay).',
+      },
       opacity: 'Opacity',
       letterSpacing: 'Letter spacing',
       styles: { outline: 'Outline', box: 'Box', shadow: 'Shadow', none: 'None' },
@@ -2676,6 +2709,7 @@ const messages = {
           'Click exactly one clip with sound in the timeline (a video or an audio clip, not together with images or texts). The button is then available again, also for another try.',
         forClip: 'For: {name}',
         subtitleLanguage: 'Subtitle language',
+        karaoke: 'Highlight word by word (karaoke)',
         noSpeechIn:
           'No speech was found in the audio of “{name}”, so there are no subtitles. If the speech is on another track (e.g. narrator or music), select the audio clip there and try again.',
         subtitlesHint:
