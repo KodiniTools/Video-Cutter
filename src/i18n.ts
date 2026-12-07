@@ -1105,6 +1105,8 @@ const messages = {
           'Dafür in der Timeline genau einen Clip mit Ton anklicken (ein Video oder einen Ton-Clip, nicht zusammen mit Bildern oder Texten). Danach ist der Knopf wieder frei, auch für einen neuen Versuch.',
         forClip: 'Für: {name}',
         subtitleLanguage: 'Sprache der Untertitel',
+        subtitleLanguageHint:
+          '„Wie gesprochen“ schreibt die Untertitel in der Sprache der Aufnahme. Sie wird oben im Feld „Sprache“ gewählt (alle Sprachen, auch Kroatisch und Bosnisch). Deutsch und Englisch übersetzen.',
         karaoke: 'Wort für Wort hervorheben (Karaoke)',
         karaokeApply: 'Auf vorhandene Texte anwenden ({n})',
         textCut: {
@@ -2770,6 +2772,8 @@ const messages = {
           'Click exactly one clip with sound in the timeline (a video or an audio clip, not together with images or texts). The button is then available again, also for another try.',
         forClip: 'For: {name}',
         subtitleLanguage: 'Subtitle language',
+        subtitleLanguageHint:
+          '“As spoken” writes the subtitles in the language of the recording. Choose it above under “Language” (all languages, including Croatian and Bosnian). German and English translate.',
         karaoke: 'Highlight word by word (karaoke)',
         karaokeApply: 'Apply to existing texts ({n})',
         textCut: {
