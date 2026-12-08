@@ -5,42 +5,22 @@ import { followScroll } from '@/timeline/follow'
 import TimelineClip, { type ClipGrab } from './TimelineClip.vue'
 import TrackHeader from './TrackHeader.vue'
 import TrackRemoveDialog from './TrackRemoveDialog.vue'
-import GraphicGallery from './GraphicGallery.vue'
-import MarkerEffect from './MarkerEffect.vue'
-import { addImageAsset, getImageAsset, IMAGE_ACCEPT, ImageAssetError } from '@/lib/imageAssets'
-import { DEFAULT_TEXT_DURATION, DEFAULT_TEXT_STYLE } from '@/lib/textOverlay'
-import type { GraphicSymbol } from '@/lib/graphicOverlay'
+import MarkerBar from './view/MarkerBar.vue'
+import TimelineToolbar from './view/TimelineToolbar.vue'
+import { useTimelineCommands } from './view/useTimelineCommands'
 import { formatTimeMs } from '@/lib/timeFormat'
 import { MAX_ZOOM, MIN_ZOOM, useTimelineStore } from '@/stores/timeline'
-import { useMediaPoolStore } from '@/stores/mediaPool'
-import { MEDIA_IMAGE_UNSUPPORTED, UPLOAD_ABORTED } from '@/lib/mediaApi'
 import { useTimelineBeatsStore } from '@/stores/timelineBeats'
-import { useTextDefaultStore } from '@/stores/textDefault'
-import {
-  clipGraphic,
-  DEFAULT_GRAPHIC_DURATION,
-  isTimelineGraphicKind,
-  newGraphicData,
-  newImageData,
-  TIMELINE_GRAPHIC_KINDS,
-  type TimelineGraphicKind,
-} from '@/timeline/graphics'
 import { fitZoom, pxToTime, rulerTicks, timeToPx } from '@/timeline/layout'
-import { chapterList } from '@/timeline/markers'
 import {
   findClip,
   frameTime,
-  markerClipIds,
-  MAX_MARKER_LABEL,
   MICROS_PER_SECOND,
-  emptyTrackIds,
   timeToSeconds,
   type Clip,
   type Marker,
-  type OpError,
   type Time,
   type TrackKind,
-  secondsToTime,
 } from '@/timeline/model'
 
 /**
@@ -48,9 +28,8 @@ import {
  * Clips lassen sich ziehen (auch auf eine andere Spur gleicher Art), an den
  * Rändern trimmen, am Abspielkopf teilen und löschen – per Maus und Tastatur.
  */
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const store = useTimelineStore()
-const pool = useMediaPoolStore()
 
 /** Breite der Spalte mit den Spurnamen (px). */
 const HEADER_WIDTH = 150
@@ -95,11 +74,6 @@ const beatLines = computed(() => {
     .filter((time) => time >= from && time <= to)
     .map((time) => ({ time, left: timeToPx(time, store.zoom) }))
 })
-
-const timeText = computed(
-  () =>
-    `${formatTimeMs(timeToSeconds(store.playhead))} / ${formatTimeMs(timeToSeconds(store.duration))}`,
-)
 
 function measure(): void {
   const el = scroller.value
@@ -295,16 +269,9 @@ onBeforeUnmount(onDragCancel)
 // --- Befehle (Knöpfe und Tastatur) ------------------------------------------
 
 const root = ref<HTMLElement | null>(null)
-/** Warum der letzte Befehl nichts bewirkt hat (kurzer Hinweis in der Leiste). */
-const hint = ref('')
-
-const HINTS: Partial<Record<OpError, string>> = {
-  'track-locked': 'timeline.hint.locked',
-  'too-short': 'timeline.hint.tooShort',
-  'invalid-time': 'timeline.hint.nothingAtPlayhead',
-  overlap: 'timeline.hint.overlap',
-  'too-many': 'timeline.hint.tooManyMarkers',
-}
+/** Befehle, die Werkzeugleiste, Marker-Zeile und Tastatur gemeinsam nutzen. */
+const commands = useTimelineCommands(root)
+const { run, split, remove, duplicate, copy, paste } = commands
 
 /** Spur, für die gerade die Warnung vor dem Löschen samt Inhalt offen ist. */
 const removing = ref<{ id: string; name: string; count: number } | null>(null)
@@ -330,151 +297,10 @@ function cancelRemoveTrack(): void {
   void nextTick(() => root.value?.focus())
 }
 
-function run(command: () => boolean): void {
-  if (command()) hint.value = ''
-  else {
-    const key = store.lastError ? HINTS[store.lastError] : undefined
-    hint.value = key ? t(key) : ''
-  }
-  // Verschwindet der gedrückte Knopf (z. B. Spur entfernt), bliebe die Tastatur
-  // sonst ohne Ziel: nach dem Neuzeichnen Fokus zurück auf die Timeline.
-  void nextTick(() => {
-    const el = root.value
-    if (el && !el.contains(document.activeElement)) el.focus({ preventScroll: true })
-  })
-}
-
-/** Anzahl leerer Spuren, die sich entfernen lassen (Knopf „Leere Spuren löschen“). */
-const emptyTracks = computed(() => emptyTrackIds(store.doc).length)
-
-const split = () => run(() => store.splitAtPlayhead())
-const remove = (ripple: boolean) => run(() => store.removeSelection({ ripple }))
-const duplicate = () => run(() => store.duplicateSelection())
-const copy = () => run(() => store.copySelection())
-const paste = () => run(() => store.pasteAtPlayhead())
-
-const textDefault = useTextDefaultStore()
-
-/** Daten eines neuen Textes: gespeicherter Text-Standard des Nutzers geht vor. */
-const newTextData = (): Record<string, unknown> => ({
-  ...DEFAULT_TEXT_STYLE,
-  animSpeed: 1,
-  ...textDefault.value,
-  text: t('text.defaultText'),
-})
-
-const insertText = (): boolean =>
-  store.addText(newTextData(), secondsToTime(DEFAULT_TEXT_DURATION)) !== null
-
-/**
- * Text am Abspielkopf anlegen; die Einstellungen stehen danach neben der Vorschau.
- * Im Ersetzen-Modus tritt er an die Stelle des wartenden Elements.
- */
-function addText(): void {
-  if (store.replaceTarget !== null) store.replaceWithOverlay('text', newTextData())
-  else run(insertText)
-}
-
-// --- Ersetzen ----------------------------------------------------------------
-
-function toggleReplace(): void {
-  if (store.replaceTarget !== null) store.cancelReplace()
-  else run(() => store.startReplace())
-}
-
-/** Anleitung im Ersetzen-Banner je nach Art des wartenden Clips. */
-const replaceHelp = computed(() => {
-  const kind = store.replaceTargetKind
-  return kind ? t(`timeline.replace.help.${kind}`) : ''
-})
-
-const REPLACE_ERRORS: Partial<Record<OpError, string>> = {
-  'kind-mismatch': 'timeline.replace.mismatch',
-  'track-locked': 'timeline.hint.locked',
-  'too-short': 'timeline.hint.tooShort',
-  overlap: 'timeline.hint.overlap',
-}
-const replaceErrorText = computed(() => {
-  const e = store.replaceError
-  if (e === null) return ''
-  const key = REPLACE_ERRORS[e]
-  return key ? t(key) : t('timeline.replace.failed')
-})
-
-/** Form, Symbol oder Emoji am Abspielkopf anlegen (Auswahl aus der Galerie). */
-function addGraphic(
-  kind: TimelineGraphicKind,
-  extra: { symbol?: GraphicSymbol; emoji?: string },
-): void {
-  if (store.replaceTarget !== null) {
-    store.replaceWithOverlay('graphic', { ...newGraphicData(kind), ...extra })
-    return
-  }
-  run(
-    () =>
-      store.addGraphic(
-        { ...newGraphicData(kind), ...extra },
-        secondsToTime(DEFAULT_GRAPHIC_DURATION),
-      ) !== null,
-  )
-}
-
-const imageInput = ref<HTMLInputElement | null>(null)
-const imageBusy = ref(false)
-/** Marker, an den das nächste geladene Bild kommt (`null` = an den Abspielkopf). */
-let imageForMarker: string | null = null
-
-function pickImage(markerId: string | null): void {
-  imageForMarker = markerId
-  imageInput.value?.click()
-}
-
-/** Eigenes Bild laden und am Abspielkopf als Clip anlegen. */
-async function addImage(e: Event): Promise<void> {
-  const el = e.target as HTMLInputElement
-  const file = el.files?.[0]
-  el.value = ''
-  if (!file || imageBusy.value) return
-  imageBusy.value = true
-  // Über die Marker-Zeile geöffnet: Bild am Marker anlegen und binden.
-  const markerId = imageForMarker
-  imageForMarker = null
-  try {
-    // Wie Videos über die Medienliste auf den Server: Das Bild steht dann in
-    // der Liste und kommt mit dem Projekt wieder. Älteres Backend: nur im Browser.
-    let imageId: string
-    try {
-      imageId = (await pool.addImage(file, { quietUnsupported: true })).id
-    } catch (err) {
-      if (!(err instanceof Error && err.message === MEDIA_IMAGE_UNSUPPORTED)) throw err
-      imageId = (await addImageAsset(file)).id
-    }
-    if (!markerId && store.replaceTarget !== null) {
-      store.replaceWithOverlay('graphic', newImageData(imageId))
-      return
-    }
-    const insert = () =>
-      store.addGraphic(newImageData(imageId), secondsToTime(DEFAULT_GRAPHIC_DURATION)) !== null
-    run(() => (markerId ? store.addAtMarker(markerId, insert) : insert()))
-  } catch (err) {
-    hint.value =
-      err instanceof ImageAssetError
-        ? t(`graphics.image.errors.${err.code}`, { name: file.name })
-        : err instanceof Error && err.message && err.message !== UPLOAD_ABORTED
-          ? err.message
-          : t('graphics.image.errors.decode', { name: file.name })
-  } finally {
-    imageBusy.value = false
-  }
-}
-
 // --- Marker --------------------------------------------------------------------
 
 /** Angeklickter Marker: Name und Löschen stehen dann in der Marker-Zeile. */
 const selectedMarkerId = ref<string | null>(null)
-const selectedMarker = computed(
-  () => store.doc.markers.find((m) => m.id === selectedMarkerId.value) ?? null,
-)
 const markers = computed(() => {
   // Anzahl gebundener Clips je Marker (für das Zeichen am Fähnchen).
   const bound = new Map<string, number>()
@@ -488,7 +314,7 @@ const markers = computed(() => {
   }))
 })
 const markerTime = (m: Marker) => formatTimeMs(timeToSeconds(m.at))
-const copyNote = ref('')
+const markerBar = ref<InstanceType<typeof MarkerBar> | null>(null)
 
 function addMarker(): void {
   run(() => {
@@ -496,108 +322,17 @@ function addMarker(): void {
     if (id) selectedMarkerId.value = id
     return id !== null
   })
-  void nextTick(() => markerName.value?.focus())
+  void nextTick(() => markerBar.value?.focusName())
 }
-const markerName = ref<HTMLInputElement | null>(null)
 
 function pickMarker(m: Marker): void {
   selectedMarkerId.value = m.id
   store.seek(m.at)
 }
 
-function jumpMarker(dir: -1 | 1): void {
-  const id = store.jumpToMarker(dir)
-  if (id) selectedMarkerId.value = id
-}
-
-function renameMarker(event: Event): void {
-  const m = selectedMarker.value
-  if (m) run(() => store.updateMarker(m.id, { label: (event.target as HTMLInputElement).value }))
-}
-
 function removeMarker(id: string): void {
   run(() => store.removeMarker(id))
   if (selectedMarkerId.value === id) selectedMarkerId.value = null
-}
-
-/** Clips am angeklickten Marker (wie die Elemente eines Beat-Drop-Markers im Visualizer). */
-const markerElements = computed(() => {
-  const m = selectedMarker.value
-  if (!m) return []
-  return markerClipIds(store.doc, m.id).flatMap((id) => {
-    const loc = findClip(store.doc, id)
-    if (!loc) return []
-    const offset = loc.clip.start - m.at
-    return [{ id, name: elementName(loc.clip), offset }]
-  })
-})
-
-/** Kurzname eines Clips für die Marker-Zeile. */
-function elementName(clip: Clip): string {
-  if (clip.kind === 'text') {
-    const text = typeof clip.data.text === 'string' ? clip.data.text.split('\n')[0].trim() : ''
-    return text || t('timeline.marker.elements.text')
-  }
-  if (clip.kind === 'graphic') {
-    const g = clipGraphic(clip.data)
-    if (g.kind === 'emoji') return g.emoji || t('graphics.kinds.emoji')
-    if (g.kind === 'image')
-      return (
-        getImageAsset(g.image)?.name ?? store.doc.assets[g.image]?.name ?? t('graphics.kinds.image')
-      )
-    return g.kind === 'symbol' ? t(`graphics.symbols.${g.symbol}`) : t(`graphics.kinds.${g.kind}`)
-  }
-  if ('asset' in clip && clip.asset) return store.doc.assets[clip.asset]?.name ?? clip.kind
-  return clip.kind
-}
-
-/** Abstand zum Marker, z. B. „+0,50 s“ (leer bei 0). */
-function offsetText(offset: Time): string {
-  if (offset === 0) return ''
-  const s = timeToSeconds(Math.abs(offset)).toLocaleString(locale.value, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-  return `${offset > 0 ? '+' : '−'}${s} s`
-}
-
-/** Tondateien aus der Medienliste (können am Marker einsetzen). */
-const audioAssets = computed(() =>
-  Object.values(store.doc.assets).filter((a) => a.kind === 'audio' && a.duration !== null),
-)
-
-/** Auswahl „+ Am Marker“: Text, Form/Emoji, Bild oder Ton am Marker anlegen und binden. */
-function addAtMarker(e: Event): void {
-  const el = e.target as HTMLSelectElement
-  const value = el.value
-  el.value = ''
-  const m = selectedMarker.value
-  if (!m || !value) return
-  if (value === 'text') run(() => store.addAtMarker(m.id, insertText))
-  else if (value === 'image') pickImage(m.id)
-  else if (value.startsWith('graphic:')) {
-    const kind = value.slice('graphic:'.length)
-    if (!isTimelineGraphicKind(kind)) return
-    run(() =>
-      store.addAtMarker(
-        m.id,
-        () =>
-          store.addGraphic(newGraphicData(kind), secondsToTime(DEFAULT_GRAPHIC_DURATION)) !== null,
-      ),
-    )
-  } else if (value.startsWith('audio:')) {
-    const assetId = value.slice('audio:'.length)
-    run(() => store.addAtMarker(m.id, () => store.insertAudioAt(assetId, m.at)))
-  }
-}
-
-function bindSelection(): void {
-  const m = selectedMarker.value
-  if (m) run(() => store.bindSelectionToMarker(m.id))
-}
-
-function selectElement(id: string): void {
-  store.select([id])
 }
 
 let markerDrag: {
@@ -638,22 +373,6 @@ function onMarkerUp(event: PointerEvent): void {
   markerDrag = null
   if (d.moved) store.endGesture()
 }
-
-async function copyChapters(): Promise<void> {
-  const text = chapterList(store.doc.markers, t('timeline.marker.chapter'))
-  try {
-    await navigator.clipboard.writeText(text)
-    copyNote.value = t('timeline.marker.copied')
-  } catch {
-    copyNote.value = t('timeline.marker.copyFailed')
-  }
-}
-watch(
-  () => store.doc.markers,
-  () => (copyNote.value = ''),
-)
-
-const canSplit = computed(() => store.splitTargets.length > 0)
 
 function stepPlayhead(frames: number): void {
   const fps = store.doc.settings.fps
@@ -710,391 +429,21 @@ function onKeydown(event: KeyboardEvent): void {
     :aria-label="t('timeline.label')"
     @keydown="onKeydown"
   >
-    <div class="toolbar">
-      <button
-        type="button"
-        class="tool"
-        :disabled="!store.canUndo"
-        :title="t('timeline.undo')"
-        :aria-label="t('timeline.undo')"
-        @click="store.undo()"
-      >
-        ↶
-      </button>
-      <button
-        type="button"
-        class="tool"
-        :disabled="!store.canRedo"
-        :title="t('timeline.redo')"
-        :aria-label="t('timeline.redo')"
-        @click="store.redo()"
-      >
-        ↷
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-split"
-        :disabled="!canSplit"
-        :title="t('timeline.splitTitle')"
-        @click="split"
-      >
-        {{ t('timeline.split') }}
-      </button>
-      <button
-        v-if="store.canUnlink || !store.canLink"
-        type="button"
-        class="tool wide"
-        data-testid="timeline-unlink"
-        :disabled="!store.canUnlink"
-        :title="t('timeline.unlinkTitle')"
-        @click="run(() => store.unlinkSelection())"
-      >
-        {{ t('timeline.unlink') }}
-      </button>
-      <button
-        v-else
-        type="button"
-        class="tool wide"
-        data-testid="timeline-link"
-        :title="t('timeline.linkTitle')"
-        @click="run(() => store.linkSelection())"
-      >
-        {{ t('timeline.link') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-delete"
-        :disabled="!store.selection.length"
-        :title="t('timeline.removeTitle')"
-        @click="remove(false)"
-      >
-        {{ t('timeline.remove') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-ripple-delete"
-        :disabled="!store.selection.length"
-        :title="t('timeline.rippleRemoveTitle')"
-        @click="remove(true)"
-      >
-        {{ t('timeline.rippleRemove') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-duplicate"
-        :disabled="!store.selection.length"
-        :title="t('timeline.duplicateTitle')"
-        @click="duplicate"
-      >
-        {{ t('timeline.duplicate') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-copy"
-        :disabled="!store.selection.length"
-        :title="t('timeline.copyTitle')"
-        @click="copy"
-      >
-        {{ t('timeline.copy') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-paste"
-        :disabled="!store.canPaste"
-        :title="t('timeline.pasteTitle')"
-        @click="paste"
-      >
-        {{ t('timeline.paste') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-replace"
-        :class="{ active: store.replaceTarget !== null }"
-        :aria-pressed="store.replaceTarget !== null"
-        :disabled="store.replaceTarget === null && store.replaceCandidate === null"
-        :title="t('timeline.replace.title')"
-        @click="toggleReplace"
-      >
-        {{ t('timeline.replace.button') }}
-      </button>
-      <label class="snap" :title="t('timeline.snapTitle')">
-        <input v-model="store.snapping" type="checkbox" data-testid="timeline-snap" />
-        {{ t('timeline.snap') }}
-      </label>
-      <label class="snap" :title="t('timeline.stretchTitle')">
-        <input v-model="stretchMode" type="checkbox" data-testid="timeline-stretch" />
-        {{ t('timeline.stretch') }}
-      </label>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-add-video"
-        :title="t('timeline.addVideoTrackTitle')"
-        @click="run(() => store.newTrack('video'))"
-      >
-        {{ t('timeline.addVideoTrack') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-add-audio"
-        :title="t('timeline.addAudioTrackTitle')"
-        @click="run(() => store.newTrack('audio'))"
-      >
-        {{ t('timeline.addAudioTrack') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-add-overlay"
-        :title="t('timeline.addOverlayTrackTitle')"
-        @click="run(() => store.newTrack('overlay'))"
-      >
-        {{ t('timeline.addOverlayTrack') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-remove-empty"
-        :disabled="emptyTracks === 0"
-        :title="t('timeline.removeEmptyTracksTitle')"
-        @click="run(() => store.removeEmptyTracks())"
-      >
-        {{ t('timeline.removeEmptyTracks') }}
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-add-text"
-        :title="t('timeline.addTextTitle')"
-        @click="addText"
-      >
-        {{ t('timeline.addText') }}
-      </button>
-      <GraphicGallery @add="addGraphic" />
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-add-image"
-        :title="t('timeline.addImageTitle')"
-        :disabled="imageBusy"
-        @click="pickImage(null)"
-      >
-        {{ imageBusy ? t('graphics.image.loading') : t('timeline.addImage') }}
-      </button>
-      <input
-        ref="imageInput"
-        type="file"
-        hidden
-        :accept="IMAGE_ACCEPT"
-        data-testid="timeline-image-input"
-        @change="addImage"
-      />
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-add-marker"
-        :title="t('timeline.marker.addTitle')"
-        @click="addMarker"
-      >
-        {{ t('timeline.marker.add') }}
-      </button>
-      <span class="time" data-testid="timeline-time">{{ timeText }}</span>
-      <span v-if="hint" class="hint" role="status">{{ hint }}</span>
-      <span class="spacer"></span>
-      <button
-        type="button"
-        class="tool"
-        :disabled="store.zoom <= MIN_ZOOM"
-        :title="t('timeline.zoomOut')"
-        :aria-label="t('timeline.zoomOut')"
-        @click="zoomTo(store.zoom / ZOOM_STEP)"
-      >
-        −
-      </button>
-      <button
-        type="button"
-        class="tool"
-        :disabled="store.zoom >= MAX_ZOOM"
-        :title="t('timeline.zoomIn')"
-        :aria-label="t('timeline.zoomIn')"
-        @click="zoomTo(store.zoom * ZOOM_STEP)"
-      >
-        +
-      </button>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-fit"
-        :disabled="store.duration <= 0"
-        @click="fit"
-      >
-        {{ t('timeline.fit') }}
-      </button>
-    </div>
+    <TimelineToolbar
+      v-model:stretch="stretchMode"
+      :commands="commands"
+      @zoom="(dir) => zoomTo(dir === 'in' ? store.zoom * ZOOM_STEP : store.zoom / ZOOM_STEP)"
+      @fit="fit"
+      @add-marker="addMarker"
+    />
 
-    <div
-      v-if="store.replaceTarget !== null"
-      class="replace-bar"
-      role="status"
-      data-testid="replace-bar"
-    >
-      <strong>{{ t('timeline.replace.active') }}</strong>
-      <span>{{ replaceHelp }}</span>
-      <span v-if="replaceErrorText" class="hint" data-testid="replace-error">{{
-        replaceErrorText
-      }}</span>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="replace-cancel"
-        @click="store.cancelReplace()"
-      >
-        {{ t('timeline.replace.cancel') }}
-      </button>
-    </div>
-
-    <div v-if="store.doc.markers.length" class="marker-bar" data-testid="marker-bar">
-      <button
-        type="button"
-        class="tool"
-        data-testid="timeline-prev-marker"
-        :title="t('timeline.marker.prev')"
-        :aria-label="t('timeline.marker.prev')"
-        @click="jumpMarker(-1)"
-      >
-        ⇤
-      </button>
-      <button
-        type="button"
-        class="tool"
-        data-testid="timeline-next-marker"
-        :title="t('timeline.marker.next')"
-        :aria-label="t('timeline.marker.next')"
-        @click="jumpMarker(1)"
-      >
-        ⇥
-      </button>
-      <template v-if="selectedMarker">
-        <span class="marker-at">{{
-          t('timeline.marker.at', { time: markerTime(selectedMarker) })
-        }}</span>
-        <input
-          ref="markerName"
-          :key="selectedMarker.id"
-          class="marker-name"
-          type="text"
-          data-testid="timeline-marker-name"
-          :maxlength="MAX_MARKER_LABEL"
-          :value="selectedMarker.label"
-          :placeholder="t('timeline.marker.namePlaceholder')"
-          :aria-label="t('timeline.marker.name')"
-          @change="renameMarker"
-          @keydown.stop
-          @keydown.enter="($event.target as HTMLInputElement).blur()"
-        />
-        <select
-          class="tool wide add-graphic"
-          data-testid="timeline-marker-add"
-          :title="t('timeline.marker.elements.addTitle')"
-          :aria-label="t('timeline.marker.elements.addTitle')"
-          :disabled="imageBusy"
-          @change="addAtMarker"
-          @keydown.stop
-        >
-          <option value="">{{ t('timeline.marker.elements.add') }}</option>
-          <option value="text">{{ t('timeline.marker.elements.text') }}</option>
-          <optgroup :label="t('timeline.marker.elements.graphics')">
-            <option v-for="k in TIMELINE_GRAPHIC_KINDS" :key="k" :value="`graphic:${k}`">
-              {{ t(`graphics.kinds.${k}`) }}
-            </option>
-          </optgroup>
-          <option value="image">{{ t('timeline.marker.elements.image') }}</option>
-          <optgroup v-if="audioAssets.length" :label="t('timeline.marker.elements.audio')">
-            <option v-for="a in audioAssets" :key="a.id" :value="`audio:${a.id}`">
-              {{ a.name }}
-            </option>
-          </optgroup>
-        </select>
-        <button
-          type="button"
-          class="tool wide"
-          data-testid="timeline-marker-bind"
-          :title="t('timeline.marker.elements.bindTitle')"
-          :disabled="store.selection.length === 0"
-          @click="bindSelection"
-        >
-          {{ t('timeline.marker.elements.bind') }}
-        </button>
-        <button
-          type="button"
-          class="tool wide"
-          data-testid="timeline-marker-remove"
-          :title="markerElements.length ? t('timeline.marker.elements.removeKeeps') : undefined"
-          @click="removeMarker(selectedMarker.id)"
-        >
-          {{ t('timeline.marker.remove') }}
-        </button>
-        <span
-          v-if="markerElements.length"
-          class="marker-elements"
-          data-testid="timeline-marker-elements"
-        >
-          <span class="marker-hint">{{ t('timeline.marker.elements.title') }}</span>
-          <span
-            v-for="el in markerElements"
-            :key="el.id"
-            class="marker-element"
-            :class="{ active: store.selection.includes(el.id) }"
-            :data-element="el.id"
-          >
-            <button
-              type="button"
-              class="element-pick"
-              :title="t('timeline.marker.elements.pick')"
-              @click="selectElement(el.id)"
-            >
-              {{ el.name
-              }}<span v-if="el.offset" class="element-offset"> {{ offsetText(el.offset) }}</span>
-            </button>
-            <button
-              type="button"
-              class="element-unbind"
-              data-testid="timeline-marker-unbind"
-              :title="t('timeline.marker.elements.unbind')"
-              :aria-label="t('timeline.marker.elements.unbindNamed', { name: el.name })"
-              @click="run(() => store.unbindClip(el.id))"
-            >
-              ×
-            </button>
-          </span>
-        </span>
-        <MarkerEffect
-          :key="selectedMarker.id"
-          :marker="selectedMarker"
-          @rejected="hint = t('timeline.marker.effect.rejected')"
-        />
-      </template>
-      <span v-else class="marker-hint">{{ t('timeline.marker.selectHint') }}</span>
-      <span class="spacer"></span>
-      <span v-if="copyNote" class="marker-hint" role="status">{{ copyNote }}</span>
-      <button
-        type="button"
-        class="tool wide"
-        data-testid="timeline-copy-chapters"
-        :title="t('timeline.marker.copyChaptersTitle')"
-        @click="copyChapters"
-      >
-        {{ t('timeline.marker.copyChapters') }}
-      </button>
-    </div>
+    <MarkerBar
+      v-if="store.doc.markers.length"
+      ref="markerBar"
+      v-model:selected="selectedMarkerId"
+      :commands="commands"
+      @remove="removeMarker"
+    />
 
     <p v-if="!store.doc.tracks.length" class="empty">{{ t('timeline.empty') }}</p>
 
@@ -1244,12 +593,6 @@ function onKeydown(event: KeyboardEvent): void {
   border-radius: var(--ds-radius-lg);
   background: var(--ds-surface-1);
 }
-.toolbar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ds-space-2);
-}
 .timeline:focus-visible {
   outline: none;
   box-shadow: var(--ds-focus-ring);
@@ -1257,72 +600,6 @@ function onKeydown(event: KeyboardEvent): void {
 .timeline.dragging,
 .timeline.dragging :deep(.clip) {
   cursor: grabbing;
-}
-.spacer {
-  flex: 1;
-}
-.snap {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ds-space-1);
-  font-size: var(--ds-text-sm);
-  color: var(--ds-text-2);
-  cursor: pointer;
-}
-.hint {
-  font-size: var(--ds-text-sm);
-  color: var(--ds-danger);
-}
-.toolbar {
-  flex-wrap: wrap;
-}
-.tool {
-  min-width: var(--ds-control-sm);
-  height: var(--ds-control-sm);
-  padding: 0 var(--ds-space-2);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface-2);
-  color: var(--ds-text);
-  cursor: pointer;
-}
-.tool.wide {
-  padding: 0 var(--ds-space-3);
-  font-size: var(--ds-text-sm);
-}
-.tool:hover:not(:disabled) {
-  border-color: var(--ds-accent);
-}
-.tool:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-.tool.active {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent-soft);
-}
-.replace-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--ds-space-2);
-  padding: var(--ds-space-2) var(--ds-space-3);
-  border: 1px solid var(--ds-accent);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-accent-soft);
-  font-size: var(--ds-text-sm);
-  color: var(--ds-text);
-}
-.tool:focus-visible {
-  outline: none;
-  box-shadow: var(--ds-focus-ring);
-}
-.time {
-  margin-left: var(--ds-space-2);
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-text-sm);
-  font-variant-numeric: tabular-nums;
-  color: var(--ds-text-2);
 }
 .empty {
   margin: 0;
@@ -1409,76 +686,6 @@ function onKeydown(event: KeyboardEvent): void {
   position: relative;
   flex: none;
 }
-.marker-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ds-space-2);
-}
-.marker-at,
-.marker-hint {
-  font-size: var(--ds-text-sm);
-  color: var(--ds-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.marker-name {
-  width: 220px;
-  max-width: 100%;
-  height: var(--ds-control-sm);
-  padding: 0 var(--ds-space-2);
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface-0);
-  color: var(--ds-text);
-  font-size: var(--ds-text-sm);
-}
-.marker-elements {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--ds-space-1);
-}
-.marker-element {
-  display: inline-flex;
-  align-items: center;
-  max-width: 220px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius-md);
-  background: var(--ds-surface-0);
-  font-size: var(--ds-text-xs);
-}
-.marker-element.active {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent-soft);
-}
-.element-pick,
-.element-unbind {
-  border: 0;
-  background: none;
-  color: var(--ds-text);
-  font: inherit;
-  cursor: pointer;
-}
-.element-pick {
-  overflow: hidden;
-  padding: 2px 6px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-.element-offset {
-  color: var(--ds-text-2);
-  font-variant-numeric: tabular-nums;
-}
-.element-unbind {
-  padding: 2px 6px 2px 2px;
-  color: var(--ds-text-2);
-}
-.element-unbind:hover {
-  color: var(--ds-danger, var(--ds-text));
-}
-.element-pick:focus-visible,
-.element-unbind:focus-visible,
-.marker-name:focus-visible,
 .marker:focus-visible {
   outline: none;
   box-shadow: var(--ds-focus-ring);

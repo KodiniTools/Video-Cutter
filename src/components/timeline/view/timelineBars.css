@@ -1,0 +1,146 @@
+/* Gemeinsame Gestaltung der Leisten über der Timeline (Werkzeuge, Ersetzen, Marker). */
+.toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+.spacer {
+  flex: 1;
+}
+.snap {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-1);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-2);
+  cursor: pointer;
+}
+.hint {
+  font-size: var(--ds-text-sm);
+  color: var(--ds-danger);
+}
+.toolbar {
+  flex-wrap: wrap;
+}
+.tool {
+  min-width: var(--ds-control-sm);
+  height: var(--ds-control-sm);
+  padding: 0 var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  cursor: pointer;
+}
+.tool.wide {
+  padding: 0 var(--ds-space-3);
+  font-size: var(--ds-text-sm);
+}
+.tool:hover:not(:disabled) {
+  border-color: var(--ds-accent);
+}
+.tool:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tool.active {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+.replace-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ds-space-2);
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-accent);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-accent-soft);
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text);
+}
+.tool:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus-ring);
+}
+.time {
+  margin-left: var(--ds-space-2);
+  font-family: var(--ds-font-mono);
+  font-size: var(--ds-text-sm);
+  font-variant-numeric: tabular-nums;
+  color: var(--ds-text-2);
+}
+.marker-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+}
+.marker-at,
+.marker-hint {
+  font-size: var(--ds-text-sm);
+  color: var(--ds-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.marker-name {
+  width: 220px;
+  max-width: 100%;
+  height: var(--ds-control-sm);
+  padding: 0 var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-0);
+  color: var(--ds-text);
+  font-size: var(--ds-text-sm);
+}
+.marker-elements {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--ds-space-1);
+}
+.marker-element {
+  display: inline-flex;
+  align-items: center;
+  max-width: 220px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-0);
+  font-size: var(--ds-text-xs);
+}
+.marker-element.active {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+.element-pick,
+.element-unbind {
+  border: 0;
+  background: none;
+  color: var(--ds-text);
+  font: inherit;
+  cursor: pointer;
+}
+.element-pick {
+  overflow: hidden;
+  padding: 2px 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.element-offset {
+  color: var(--ds-text-2);
+  font-variant-numeric: tabular-nums;
+}
+.element-unbind {
+  padding: 2px 6px 2px 2px;
+  color: var(--ds-text-2);
+}
+.element-unbind:hover {
+  color: var(--ds-danger, var(--ds-text));
+}
+.element-pick:focus-visible,
+.element-unbind:focus-visible,
+.marker-name:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus-ring);
+}
