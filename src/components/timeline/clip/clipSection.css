@@ -1,0 +1,209 @@
+.inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-3);
+  padding: var(--ds-space-4);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
+  background: var(--ds-surface-1);
+  font-size: var(--ds-text-sm);
+}
+h3 {
+  margin: 0;
+  font-size: var(--ds-text-md, var(--ds-text-sm));
+  font-weight: var(--ds-weight-semibold);
+}
+.name {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-1, 4px);
+  min-width: 0;
+  color: var(--ds-text-2);
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+  color: var(--ds-text-2);
+}
+.crop {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  color: var(--ds-text-2);
+}
+.crop legend {
+  padding: 0;
+  margin-bottom: var(--ds-space-2);
+}
+.side {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr) 3.5em;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.side.curve {
+  grid-template-columns: 6em minmax(0, 1fr);
+}
+.value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.corners {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.corner {
+  position: relative;
+  width: 2.4em;
+  height: 1.6em;
+  padding: 0;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-sm);
+  background: var(--ds-surface-2);
+  cursor: pointer;
+}
+.dot {
+  position: absolute;
+  width: 40%;
+  height: 40%;
+  border-radius: 2px;
+  background: var(--ds-accent);
+}
+.dot.topLeft {
+  top: 2px;
+  left: 2px;
+}
+.dot.topRight {
+  top: 2px;
+  right: 2px;
+}
+.dot.bottomLeft {
+  bottom: 2px;
+  left: 2px;
+}
+.dot.bottomRight {
+  bottom: 2px;
+  right: 2px;
+}
+.repeat {
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.crop-pick {
+  align-self: flex-start;
+  padding: var(--ds-space-2) var(--ds-space-3);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  font: inherit;
+  cursor: pointer;
+}
+.crop-pick.active {
+  border-color: var(--ds-accent);
+  color: var(--ds-accent);
+}
+.repeat:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.plain {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ds-link);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+select {
+  width: 100%;
+  padding: var(--ds-space-2);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-md);
+  background: var(--ds-surface-2);
+  color: var(--ds-text);
+  font: inherit;
+}
+input[type='range'] {
+  width: 100%;
+  accent-color: var(--ds-accent);
+}
+select:focus-visible,
+input:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus-ring);
+}
+.hint {
+  margin: 0;
+  color: var(--ds-text-2);
+  font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.hint.warn {
+  color: var(--ds-danger);
+}
+.keys {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+.key-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ds-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.key-list li {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-full);
+  background: var(--ds-surface-1);
+}
+.key-list li.current {
+  border-color: var(--ds-accent);
+  background: var(--ds-accent-soft);
+}
+.key-time,
+.key-remove {
+  height: var(--ds-control-sm);
+  border: 0;
+  background: transparent;
+  color: var(--ds-text);
+  font-size: var(--ds-text-xs);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.key-time {
+  padding: 0 var(--ds-space-1) 0 var(--ds-space-2);
+}
+.key-remove {
+  padding: 0 var(--ds-space-2) 0 var(--ds-space-1);
+  color: var(--ds-text-2);
+}
+.key-time:focus-visible,
+.key-remove:focus-visible {
+  outline: none;
+  box-shadow: var(--ds-focus-ring);
+  border-radius: var(--ds-radius-full);
+}
