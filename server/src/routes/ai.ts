@@ -15,6 +15,7 @@ import { aiJobs, type AiJobKind, type AiJobSnapshot } from '../lib/aiJobs'
 import {
   TRANSCRIBE_LANGUAGES,
   transcribeFile,
+  dtwPreset,
   whisperReady,
   type TranscribeLanguage,
   type Transcript,
@@ -121,8 +122,12 @@ export function aiStatus(): {
   claude: boolean
   image: boolean
   voice: boolean
+  /** Verfahren für Wortzeiten: 'dtw:<Voreinstellung>' (genauer) oder 'standard'. */
+  wordTiming: string
 } {
+  const dtw = dtwPreset(config.whisperDtw, config.whisperModel)
   return {
+    wordTiming: dtw ? `dtw:${dtw}` : 'standard',
     transcribe: whisperReady(),
     claude: claudeReady(),
     image: geminiReady(),
@@ -200,6 +205,8 @@ aiRouter.post('/ai/transcribe', json, (req: Request, res: Response) => {
       transcripts.set(item.id, t)
       return {
         language: t.language,
+        // 'dtw' = genauere Wortzeiten haben geklappt, sonst 'standard'.
+        timing: t.timing ?? 'standard',
         words: t.words.length,
         text: t.words.map((w) => w.text).join(' '),
         // Wörter mit Zeiten (s) für „Schneiden über den Text“.

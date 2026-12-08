@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   buildAudioExtractArgs,
   buildWhisperArgs,
+  dtwPreset,
   parseWhisperJson,
   TRANSCRIBE_LANGUAGES,
   type Word,
@@ -57,6 +58,111 @@ describe('Prozess-Argumente', () => {
     expect(TRANSCRIBE_LANGUAGES).toContain('hr')
     const a = buildWhisperArgs('/x.wav', '/out', 'hr')
     expect(a[a.indexOf('-l') + 1]).toBe('hr')
+  })
+})
+
+describe('Genauere Wortzeiten (DTW)', () => {
+  it('Voreinstellung aus dem Modellnamen, abschaltbar, unbekannt = aus', () => {
+    expect(dtwPreset('auto', '/m/ggml-large-v3-turbo-q5_0.bin')).toBe('large.v3.turbo')
+    expect(dtwPreset('', '/m/ggml-large-v3.bin')).toBe('large.v3')
+    expect(dtwPreset('auto', '/m/ggml-small.en-q8_0.bin')).toBe('small.en')
+    expect(dtwPreset('auto', '/m/ggml-medium.bin')).toBe('medium')
+    expect(dtwPreset('auto', '/m/mein-modell.bin')).toBeNull()
+    expect(dtwPreset('off', '/m/ggml-large-v3-turbo.bin')).toBeNull()
+    expect(dtwPreset('large-v2', '/m/irgendwas.bin')).toBe('large.v2')
+    expect(dtwPreset('quatsch', '/m/ggml-large-v3.bin')).toBeNull()
+  })
+
+  it('Argumente: -ojf -dtw und -nfa nur auf Wunsch, ohne DTW wie bisher', () => {
+    const plain = buildWhisperArgs('/x.wav', '/out', 'hr')
+    expect(plain).not.toContain('-dtw')
+    expect(plain).not.toContain('-ojf')
+    const a = buildWhisperArgs('/x.wav', '/out', 'hr', {
+      preset: 'large.v3.turbo',
+      noFlashAttn: true,
+    })
+    expect(a.slice(0, plain.length)).toEqual(plain)
+    expect(a.slice(plain.length)).toEqual(['-ojf', '-dtw', 'large.v3.turbo', '-nfa'])
+    const b = buildWhisperArgs('/x.wav', '/out', 'hr', { preset: 'base', noFlashAttn: false })
+    expect(b.slice(plain.length)).toEqual(['-ojf', '-dtw', 'base'])
+  })
+
+  const seg = (from: number, to: number, text: string, tokens?: unknown[]) => ({
+    offsets: { from, to },
+    text,
+    ...(tokens ? { tokens } : {}),
+  })
+
+  it('Zeiten der Tokens haben Vorrang vor den geschätzten Zeiten', () => {
+    const t = parseWhisperJson(
+      JSON.stringify({
+        result: { language: 'hr' },
+        transcription: [
+          seg(0, 0, '[_BEG_]', [{ text: '[_BEG_]', t_dtw_start: -1, t_dtw: -1 }]),
+          seg(0, 900, ' Zidovi', [
+            { text: ' Zid', t_dtw_start: 520, t_dtw: 560 },
+            { text: 'ovi', t_dtw_start: 560, t_dtw: 610 },
+            { text: '[_TT_30]', t_dtw_start: -1, t_dtw: -1 },
+          ]),
+          seg(900, 1200, ' što', [{ text: ' što', t_dtw_start: 610, t_dtw: 650 }]),
+          seg(1200, 1200, ',', [{ text: ',', t_dtw_start: 650, t_dtw: 660 }]),
+        ],
+      }),
+    )
+    expect(t.timing).toBe('dtw')
+    expect(t.words).toEqual([
+      { start: 5.2, end: 6.1, text: 'Zidovi' },
+      { start: 6.1, end: 6.6, text: 'što,' },
+    ])
+  })
+
+  it('ältere Versionen ohne t_dtw_start: Anfang = Ende des vorigen Tokens', () => {
+    const t = parseWhisperJson(
+      JSON.stringify({
+        transcription: [
+          seg(1000, 1500, ' a', [{ text: ' a', t_dtw: 220 }]),
+          seg(1500, 2000, ' b', [{ text: ' b', t_dtw: 300 }]),
+        ],
+      }),
+    )
+    // Das erste Wort hat keinen Vorgänger: Sein Anfang bleibt die Schätzung.
+    expect(t.words).toEqual([
+      { start: 1, end: 2.2, text: 'a' },
+      { start: 2.2, end: 3, text: 'b' },
+    ])
+  })
+
+  it('Pause am Wort: geschätzter Anfang hilft, sonst Höchstdauer 3 s', () => {
+    const t = parseWhisperJson(
+      JSON.stringify({
+        transcription: [
+          // Zwischenspiel 0–20 s hängt am ersten Wort, geschätzt beginnt es bei 19 s.
+          seg(19000, 19500, ' boju', [{ text: ' boju', t_dtw_start: 0, t_dtw: 1950 }]),
+          // Langer Ton ohne Hilfe der Schätzung: Ende wird begrenzt.
+          seg(19500, 19800, ' traže', [{ text: ' traže', t_dtw_start: 1950, t_dtw: 3000 }]),
+        ],
+      }),
+    )
+    expect(t.words).toEqual([
+      { start: 19, end: 19.5, text: 'boju' },
+      { start: 19.5, end: 22.5, text: 'traže' },
+    ])
+  })
+
+  it('ohne DTW-Zeiten (−1 oder keine Tokens) bleibt alles wie bisher', () => {
+    const t = parseWhisperJson(
+      JSON.stringify({
+        transcription: [
+          seg(0, 400, ' hallo', [{ text: ' hallo', t_dtw_start: -1, t_dtw: -1 }]),
+          seg(500, 900, ' welt'),
+        ],
+      }),
+    )
+    expect(t.timing).toBeUndefined()
+    expect(t.words).toEqual([
+      { start: 0, end: 0.4, text: 'hallo' },
+      { start: 0.5, end: 0.9, text: 'welt' },
+    ])
   })
 })
 
