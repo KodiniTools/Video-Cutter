@@ -2239,7 +2239,7 @@ export function updateMarker(
 }
 
 export const MIN_EFFECT_DURATION = 100_000
-export const MAX_EFFECT_DURATION = 5_000_000
+export const MAX_EFFECT_DURATION = 60_000_000
 export const MIN_EFFECT_INTENSITY = 0.05
 export const MIN_STROBE_RATE = 1
 export const MAX_STROBE_RATE = 20
@@ -2250,7 +2250,25 @@ export const DEFAULT_MARKER_EFFECTS: Record<MarkerEffectKind, MarkerEffect> = {
   burst: { kind: 'burst', color: '#ff4400', intensity: 0.6, duration: 600_000, rate: 8 },
   strobe: { kind: 'strobe', color: '#ffffff', intensity: 0.8, duration: 1_000_000, rate: 8 },
   vignette: { kind: 'vignette', color: '#ff0044', intensity: 0.7, duration: 800_000, rate: 8 },
+  vintage: { kind: 'vintage', color: '#1a1208', intensity: 0.8, duration: 4_000_000, rate: 8 },
+  sepia: { kind: 'sepia', color: '#704214', intensity: 0.85, duration: 4_000_000, rate: 8 },
+  bw: { kind: 'bw', color: '#000000', intensity: 1, duration: 4_000_000, rate: 8 },
+  grain: { kind: 'grain', color: '#000000', intensity: 0.5, duration: 4_000_000, rate: 8 },
+  scratches: { kind: 'scratches', color: '#1a1208', intensity: 0.6, duration: 4_000_000, rate: 8 },
+  dust: { kind: 'dust', color: '#1a1208', intensity: 0.6, duration: 4_000_000, rate: 8 },
+  flicker: { kind: 'flicker', color: '#000000', intensity: 0.5, duration: 2_000_000, rate: 8 },
+  glitch: { kind: 'glitch', color: '#000000', intensity: 0.6, duration: 1_000_000, rate: 8 },
 }
+
+/** Effekte, bei denen die Farbe etwas bewirkt (Film-Looks wie Sepia haben eine feste). */
+export const EFFECTS_WITH_COLOR: readonly MarkerEffectKind[] = [
+  'flash',
+  'burst',
+  'strobe',
+  'vignette',
+  'scratches',
+  'dust',
+]
 
 /** Gültiger Effekt (Grenzen wie auf dem Server)? */
 export function isMarkerEffect(e: unknown): e is MarkerEffect {

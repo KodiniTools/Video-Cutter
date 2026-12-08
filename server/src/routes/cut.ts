@@ -150,6 +150,7 @@ export const SERVER_FEATURES = [
   'timelineGraphicKeys',
   'timelineTextKeys',
   'timelineMarkerEffects',
+  'timelineFilmLooks',
   'beatDetection',
   'timelineQuality',
   'mediaImages',
