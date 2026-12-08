@@ -110,7 +110,7 @@ describe('setClipSpeed', () => {
     // Zeitlupe bis 0,05× (20-mal langsamer) ist erlaubt.
     const slow = must(setClipSpeed(doc, first.id, 0.05, { ripple: true }))
     const slowFirst = lane(slow, 'video')[0]
-    expect(slowFirst.speed).toBe(0.05)
+    expect('speed' in slowFirst ? slowFirst.speed : null).toBe(0.05)
     expect(slowFirst.duration).toBe(first.duration * 20)
     expect(error(setClipSpeed(doc, first.id, 5))).toBe('invalid-time')
     const audioTrack = doc.tracks.find((t) => t.kind === 'audio')!
