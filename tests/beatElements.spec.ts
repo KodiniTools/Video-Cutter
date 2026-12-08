@@ -201,9 +201,23 @@ describe('Elemente an Takt-Markern: Feld im Takt-Panel', () => {
 
     await w.find('[data-testid="beat-el-remove"]').trigger('click')
     expect(beatElementIds(store.doc)).toHaveLength(0)
+
+    // Ohne Markierung (Klick auf Marker oder ins Leere) gilt die zuletzt verwendete Vorlage weiter.
+    store.select([])
+    await nextTick()
+    expect(w.find('[data-testid="beat-el-template"]').text()).toContain('zuletzt verwendet')
+    expect(w.find('[data-testid="beat-el-apply"]').attributes('disabled')).toBeUndefined()
+    await w.find('[data-testid="beat-el-apply"]').trigger('click')
+    expect(beatElementIds(store.doc)).toHaveLength(3)
+    await w.find('[data-testid="beat-el-remove"]').trigger('click')
     store.undo()
     expect(beatElementIds(store.doc)).toHaveLength(3)
     store.undo()
     expect(beatElementIds(store.doc)).toHaveLength(0)
+    // Vorlage gelöscht: nichts mehr gemerkt, Knopf gesperrt.
+    store.doc = { ...store.doc, tracks: store.doc.tracks.map((t) => ({ ...t, clips: [] })) }
+    await nextTick()
+    expect(w.find('[data-testid="beat-el-pick"]').exists()).toBe(true)
+    expect(w.find('[data-testid="beat-el-apply"]').attributes('disabled')).toBeDefined()
   })
 })
