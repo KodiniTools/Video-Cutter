@@ -137,3 +137,18 @@ describe('Tempo eines einzelnen Videos (eigenständig)', () => {
     expect(() => parseVideoSpeed({ speed: '8' })).toThrow()
   })
 })
+
+describe('atempoChain (neuer Editor, ohne Begrenzung auf 0,25×)', () => {
+  it('kettet atempo=0.5 bis zum Rest', async () => {
+    const { atempoChain } = await import('../src/lib/args')
+    expect(atempoChain(0.05)).toEqual([
+      'atempo=0.5',
+      'atempo=0.5',
+      'atempo=0.5',
+      'atempo=0.5',
+      'atempo=0.800000',
+    ])
+    expect(atempoChain(1)).toEqual([])
+    expect(atempoFilters(0.05)).toEqual(['atempo=0.5', 'atempo=0.500000'])
+  })
+})
