@@ -18,7 +18,9 @@ import {
   LAYOUT_POS_MAX,
   LAYOUT_POS_MIN,
   MIN_LAYOUT_SCALE,
+  MIN_SPEED,
   MIN_TRANSITION,
+  SLOW_FACTORS,
   findClip,
   repeatLimit,
   secondsToTime,
@@ -71,18 +73,26 @@ const main = computed(() => clips.value[0] ?? null)
 const audio = computed(() => clips.value.find((c): c is AudioClip => c.kind === 'audio') ?? null)
 const name = computed(() => (main.value ? (store.doc.assets[main.value.asset]?.name ?? '') : ''))
 
-/** Stufen wie im bisherigen Editor (−2,5 … +2,5); der Clip trägt den Faktor. */
-const steps = SPEED_STEPS.map((step) => ({ step, factor: speedFactor(step) }))
+/**
+ * Stufen wie im bisherigen Editor (−2,5 … +2,5) plus Zeitlupe bis MIN_SPEED
+ * (0,25×, 0,2×, 0,15×, 0,1×, 0,05×); der Clip trägt den Faktor.
+ */
+const steps = [
+  ...SLOW_FACTORS.filter((f) => f >= MIN_SPEED).map((factor) => ({ step: null, factor })),
+  ...SPEED_STEPS.map((step) => ({ step, factor: speedFactor(step) })),
+].sort((a, b) => a.factor - b.factor)
+/** Gewählter Eintrag (Index in `steps`), `null` = Tempo außerhalb der Liste. */
 const step = computed(() => {
   const speed = main.value?.speed ?? 1
-  return steps.find((s) => Math.abs(s.factor - speed) < 1e-6)?.step ?? null
+  const i = steps.findIndex((s) => Math.abs(s.factor - speed) < 1e-6)
+  return i >= 0 ? i : null
 })
-const speedLabel = (s: number) => formatSpeedFactor(s, locale.value)
+const factorText = (f: number) => `${f.toLocaleString(locale.value, { maximumFractionDigits: 2 })}×`
+const speedLabel = (s: { step: number | null; factor: number }) =>
+  s.step === null ? factorText(s.factor) : formatSpeedFactor(s.step, locale.value)
 /** Tempo außerhalb der Stufen (z. B. aus einem anderen Stand): nur anzeigen. */
 const customSpeed = computed(() =>
-  step.value === null && main.value
-    ? `${main.value.speed.toLocaleString(locale.value, { maximumFractionDigits: 2 })}×`
-    : '',
+  step.value === null && main.value ? factorText(main.value.speed) : '',
 )
 
 /** Spätere Clips mitverschieben, wenn sich die Länge ändert. */
@@ -93,9 +103,9 @@ watch(main, () => (failed.value = false))
 function onSpeed(e: Event): void {
   commit()
   const clip = main.value
-  const picked = Number((e.target as HTMLSelectElement).value)
-  if (!clip || !Number.isFinite(picked)) return
-  failed.value = !store.setClipSpeed(clip.id, speedFactor(picked), { ripple: ripple.value })
+  const picked = steps[Number((e.target as HTMLSelectElement).value)]
+  if (!clip || !picked) return
+  failed.value = !store.setClipSpeed(clip.id, picked.factor, { ripple: ripple.value })
 }
 
 const gainPercent = computed(() => Math.round((audio.value?.gain ?? 1) * 100))
@@ -599,9 +609,8 @@ onBeforeUnmount(commit)
       <span>{{ t('timeline.clipInspector.speed') }}</span>
       <select :value="step ?? ''" data-testid="clip-speed" @change="onSpeed">
         <option v-if="step === null" value="" disabled>{{ customSpeed }}</option>
-        <option v-for="s in steps" :key="s.step" :value="s.step">
-          {{ speedLabel(s.step)
-          }}{{ s.step === 0 ? ` (${t('timeline.clipInspector.normal')})` : '' }}
+        <option v-for="(s, i) in steps" :key="s.factor" :value="i">
+          {{ speedLabel(s) }}{{ s.step === 0 ? ` (${t('timeline.clipInspector.normal')})` : '' }}
         </option>
       </select>
     </label>

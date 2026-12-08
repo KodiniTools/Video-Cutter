@@ -3,7 +3,7 @@ import { copyFile, mkdir, readdir, readFile, rm, stat, writeFile } from 'node:fs
 import path from 'node:path'
 import { config } from '../config'
 import { isOwnerId, ownedBy } from './owner'
-import { atempoFilters } from './args'
+import { atempoChain } from './args'
 import { clipFadeFilters, envelopeFilter } from './render/compile'
 import { MICROS_PER_SECOND, type DocAudioClip, type RenderDoc } from './render/doc'
 
@@ -223,7 +223,7 @@ export function buildClipMp3Args(clip: DocAudioClip, input: string, output: stri
   const steps = [
     'asetpts=PTS-STARTPTS',
     ...envelopeFilter(clip.envelope ?? [], clip.sourceIn / MICROS_PER_SECOND),
-    ...atempoFilters(clip.speed),
+    ...atempoChain(clip.speed),
     `aresample=${MP3_SAMPLE_RATE}`,
     'aformat=sample_fmts=fltp:channel_layouts=stereo',
     ...(Math.abs(clip.gain - 1) > 1e-6 ? [`volume=${clip.gain.toFixed(6)}`] : []),

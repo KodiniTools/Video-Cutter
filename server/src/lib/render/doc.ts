@@ -29,7 +29,7 @@ export const TIMELINE_DOC_VERSION = 2
 export const MICROS_PER_SECOND = 1_000_000
 /** Kürzeste erlaubte Clip-Länge (wie im Frontend). */
 export const MIN_CLIP_DURATION: Time = 50_000
-export const MIN_SPEED = 0.25
+export const MIN_SPEED = 0.05
 export const MAX_SPEED = 4
 /** Höchste Verstärkung für Clip-Lautstärke und Spur-Lautstärke. */
 export const MAX_GAIN = 4

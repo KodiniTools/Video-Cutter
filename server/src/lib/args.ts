@@ -670,7 +670,16 @@ export function spedDuration(duration: number, speed?: number): number {
  * erlaubt in älteren FFmpeg-Versionen nur 0,5–2, daher ggf. mehrere.
  */
 export function atempoFilters(speed: number): string[] {
-  let f = clipSpeed(speed)
+  return atempoChain(clipSpeed(speed))
+}
+
+/**
+ * atempo-Kette für einen bereits geprüften Faktor ohne Begrenzung auf
+ * MIN_CLIP_SPEED (neuer Editor: bis 0,05×). Ein atempo-Filter kann nur
+ * 0,5 … 2, darum mehrere hintereinander.
+ */
+export function atempoChain(speed: number): string[] {
+  let f = Number.isFinite(speed) && speed > 0 ? speed : 1
   const out: string[] = []
   while (f > 2 + 1e-9) {
     out.push('atempo=2')

@@ -5,7 +5,10 @@ export const MICROS_PER_SECOND = 1_000_000
 /** Kürzeste Clip-Länge (50 ms, wie die Mindestauswahl im bisherigen Editor). */
 export const MIN_CLIP_DURATION: Time = 50_000
 
-export const MIN_SPEED = 0.25
+/** Langsamstes Tempo eines Clips (0,05× = 20-mal langsamer). */
+export const MIN_SPEED = 0.05
+/** Zeitlupen-Stufen unter den Stufen des bisherigen Editors (langsamste 0,29×). */
+export const SLOW_FACTORS: readonly number[] = [0.25, 0.2, 0.15, 0.1, 0.05]
 export const MAX_SPEED = 4
 
 /** Sekunden → Mikrosekunden (gerundet); ungültige Werte ergeben 0. */

@@ -106,7 +106,12 @@ describe('setClipSpeed', () => {
     const doc = twoClips()
     const [first] = lane(doc, 'video')
     expect(error(setClipSpeed(doc, 'gibt-es-nicht', 2))).toBe('clip-not-found')
-    expect(error(setClipSpeed(doc, first.id, 0.1))).toBe('invalid-time')
+    expect(error(setClipSpeed(doc, first.id, 0.04))).toBe('invalid-time')
+    // Zeitlupe bis 0,05× (20-mal langsamer) ist erlaubt.
+    const slow = must(setClipSpeed(doc, first.id, 0.05, { ripple: true }))
+    const slowFirst = lane(slow, 'video')[0]
+    expect(slowFirst.speed).toBe(0.05)
+    expect(slowFirst.duration).toBe(first.duration * 20)
     expect(error(setClipSpeed(doc, first.id, 5))).toBe('invalid-time')
     const audioTrack = doc.tracks.find((t) => t.kind === 'audio')!
     const locked = must(updateTrack(doc, audioTrack.id, { locked: true }))

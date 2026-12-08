@@ -1,4 +1,4 @@
-import { LOUDNORM_FILTER, PROGRESS, XFADE_TYPES, atempoFilters, buildCropFilter } from '../args'
+import { LOUDNORM_FILTER, PROGRESS, XFADE_TYPES, atempoChain, buildCropFilter } from '../args'
 import { graphicFilter } from '../graphicOverlay'
 import { buildAss, escapeFilterPath, type TextOverlay } from '../textOverlay'
 import { markerEffectFilters } from './effects'
@@ -840,7 +840,7 @@ export function compileTimeline(doc: RenderDoc, opts: CompileOptions): CompiledT
             clip.envelope ?? [],
             (clip.sourceIn + Math.round(piece.offset * clip.speed)) / MICROS_PER_SECOND,
           ),
-          ...atempoFilters(clip.speed),
+          ...atempoChain(clip.speed),
           `aresample=${sr}`,
           'aformat=sample_fmts=fltp:channel_layouts=stereo',
           ...(Math.abs(volume - 1) > 1e-6 ? [`volume=${num(volume)}`] : []),
