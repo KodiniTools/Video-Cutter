@@ -293,7 +293,7 @@ function isFadeCurve(v: unknown): v is FadeCurve {
  * Zeit ab Clip-Anfang) um `delta` verschieben: Beim Kürzen vorn und beim Teilen bleiben sie so an ihrer Stelle
  * auf der Timeline.
  */
-function shiftDataKeys<T extends Clip>(clip: T, delta: Time): T {
+function shiftDataKeys<T extends Clip>(clip: T, delta: Time, words = true): T {
   if (!('data' in clip) || delta === 0) return clip
   const data = { ...clip.data }
   if (Array.isArray(data.keys)) {
@@ -304,13 +304,81 @@ function shiftDataKeys<T extends Clip>(clip: T, delta: Time): T {
   }
   // Wortzeiten (Karaoke) zählen ebenfalls ab Clip-Anfang. Negativ = vor dem
   // Anfang schon gesprochen (bleibt erhalten, falls der Clip wieder länger wird).
-  if (Array.isArray(data.wordTimes)) {
+  if (words && Array.isArray(data.wordTimes)) {
     data.wordTimes = (data.wordTimes as unknown[]).map((t) =>
       typeof t === 'number' ? t + delta : t,
     )
   }
   if (data.keys === clip.data.keys && data.wordTimes === clip.data.wordTimes) return clip
   return { ...clip, data }
+}
+
+/** Wortzeiten (Karaoke) eines Text-Clips, wenn sie zum Text passen (je Wort eine Zeit). */
+function validWordTimes(clip: Clip): { words: string[]; times: number[] } | null {
+  if (clip.kind !== 'text') return null
+  const times = clip.data.wordTimes
+  const words = typeof clip.data.text === 'string' ? (clip.data.text.match(/\S+/gu) ?? []) : []
+  if (!Array.isArray(times) || times.length === 0 || times.length !== words.length) return null
+  if (!times.every((t) => typeof t === 'number' && Number.isFinite(t))) return null
+  return { words, times: times as number[] }
+}
+
+/**
+ * Wortzeiten nach einer Längenänderung. Liegen alle Wörter weiter im
+ * sichtbaren Bereich, bleiben sie an ihrer Stelle auf der Timeline. Fiele ein
+ * Wort heraus (es würde nie mehr hervorgehoben), verteilen sich die Wörter im
+ * gleichen Verhältnis über die neue Dauer: Wer einen Untertitel von Hand an
+ * den Gesang anpasst, bestimmt die Zeit über die Länge des Clips.
+ */
+function rescaleWordTimes<T extends Clip>(next: T, before: Clip): T {
+  if (next.kind !== 'text' || before.kind !== 'text') return next
+  const times = before.data.wordTimes
+  const now = next.data.wordTimes
+  const old = before.duration
+  if (!Array.isArray(times) || !Array.isArray(now) || old <= 0) return next
+  const inside = (now as unknown[]).every(
+    (t) => typeof t !== 'number' || (t >= 0 && t < next.duration),
+  )
+  if (inside) return next
+  const f = next.duration / old
+  const wordTimes = (times as unknown[]).map((t) =>
+    typeof t === 'number' ? Math.round(Math.min(old, Math.max(0, t)) * f) : t,
+  )
+  return { ...next, data: { ...next.data, wordTimes } }
+}
+
+/**
+ * Text-Clip mit Wort-für-Wort-Hervorhebung beim Teilen: Die Wörter, die vor
+ * dem Schnitt gesprochen werden, bleiben im ersten Teil, die übrigen kommen
+ * in den zweiten, jeweils mit ihren Zeiten. Geht das nicht (keine passenden
+ * Zeiten, ein Teil bliebe leer), behalten beide Teile den ganzen Text und die
+ * Wörter verteilen sich gleichmäßig (ohne `wordTimes`).
+ */
+function splitKaraokeText(left: Clip, right: Clip): [Clip, Clip] {
+  if (left.kind !== 'text' || right.kind !== 'text') return [left, right]
+  if (!Array.isArray(left.data.wordTimes)) return [left, right]
+  const valid = left.data.karaoke === true ? validWordTimes(left) : null
+  const cut = left.duration
+  const first = valid ? valid.times.filter((t) => t < cut).length : 0
+  if (!valid || first === 0 || first === valid.words.length) {
+    const strip = (c: OverlayClip): OverlayClip => {
+      const data = { ...c.data }
+      delete data.wordTimes
+      return { ...c, data }
+    }
+    return [strip(left), strip(right)]
+  }
+  const part = (c: OverlayClip, from: number, to: number, shift: number): OverlayClip => {
+    const data: Record<string, unknown> = {
+      ...c.data,
+      text: valid.words.slice(from, to).join(' '),
+      wordTimes: valid.times.slice(from, to).map((t) => Math.max(0, t - shift)),
+    }
+    // Farben für Textteile zählen Zeichen des alten Textes und passen nicht mehr.
+    delete data.colorSpans
+    return { ...c, data }
+  }
+  return [part(left, 0, first, 0), part(right, first, valid.words.length, cut)]
 }
 
 function byStart(a: Clip, b: Clip): number {
@@ -692,6 +760,7 @@ export function trimClip(
     if (duration < MIN_CLIP_DURATION) return fail('too-short')
     next = { ...clip, duration }
   }
+  next = rescaleWordTimes(next, clip)
   const error = checkClip(doc, next)
   if (error) return fail(error)
   const others = loc.track.clips.filter((c) => c.id !== clipId)
@@ -1350,11 +1419,12 @@ export function splitClip(
   const rightGroup = members.length > 1 ? ids() : undefined
   let next = doc
   for (const m of members) {
-    const left = { ...m.clip, duration: at - m.clip.start } as Clip
+    let left = { ...m.clip, duration: at - m.clip.start } as Clip
     let right = { ...m.clip, id: ids(), start: at, duration: clipEnd(m.clip) - at } as Clip
+    ;[left, right] = splitKaraokeText(left, right)
     if (right.kind === 'video' || right.kind === 'audio')
       right = { ...right, sourceIn: right.sourceIn + sourceSpan(left.duration, right.speed) }
-    right = shiftDataKeys(right, -left.duration)
+    right = shiftDataKeys(right, -left.duration, false)
     // Die Einblendung bleibt am Anfang, die Ausblendung am Ende.
     if (left.kind === 'audio' || left.kind === 'video' || left.kind === 'still') delete left.fadeOut
     if (right.kind === 'audio') delete right.fadeIn
