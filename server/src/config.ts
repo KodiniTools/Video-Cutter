@@ -187,6 +187,12 @@ export const config = {
   whisperPath: process.env.WHISPER_CLI ?? 'whisper-cli',
   /** GGML-Modell für whisper.cpp; leer = Transkription aus. */
   whisperModel: process.env.WHISPER_MODEL ?? '',
+  /**
+   * Genauere Wortzeiten (DTW) von whisper.cpp: 'auto' = Voreinstellung aus dem
+   * Modellnamen ableiten, 'off' = aus, sonst der Name der Voreinstellung
+   * (z. B. 'large.v3.turbo').
+   */
+  whisperDtw: process.env.WHISPER_DTW ?? 'auto',
   /** CPU-Threads für whisper.cpp. */
   whisperThreads: num('WHISPER_THREADS', 6),
   /** Harte Zeitgrenze pro Transkription. */
