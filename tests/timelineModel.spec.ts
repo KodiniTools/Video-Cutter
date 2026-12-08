@@ -213,9 +213,16 @@ describe('moveClip', () => {
     doc = unwrap(insertClip(doc, 'A1', audio('a', 2, 2, { linkGroup: 'g' })))
     const moved = unwrap(moveClip(doc, 'v', { start: s(5) }))
     expect(starts(moved, 'A1')).toEqual([['a', s(5), s(2)]])
-    // Verknüpfter Ton würde vor 0 landen bzw. kollidieren -> nichts bewegt sich.
+    // Verknüpfter Ton würde kollidieren -> er weicht auf eine neue Ton-Spur aus.
     const blocked = unwrap(insertClip(doc, 'A1', audio('x', 6, 2)))
-    expect(errorOf(moveClip(blocked, 'v', { start: s(5) }))).toBe('overlap')
+    const evaded = unwrap(moveClip(blocked, 'v', { start: s(5) }))
+    expect(starts(evaded, 'A1')).toEqual([['x', s(6), s(2)]])
+    expect(findClip(evaded, 'a')!.clip.start).toBe(s(5))
+    expect(findClip(evaded, 'a')!.track.id).not.toBe('A1')
+    expect(validateDoc(evaded)).toEqual([])
+    // Das gezogene Bild selbst stößt weiter an Nachbarn seiner Spur.
+    const ownLane = unwrap(insertClip(doc, 'V1', video('y', 6, 2)))
+    expect(errorOf(moveClip(ownLane, 'v', { start: s(5) }))).toBe('overlap')
     // Ohne Verknüpfung bewegt sich nur das Bild.
     const alone = unwrap(moveClip(blocked, 'v', { start: s(5) }, { linked: false }))
     expect(starts(alone, 'A1')[0]).toEqual(['a', s(2), s(2)])
