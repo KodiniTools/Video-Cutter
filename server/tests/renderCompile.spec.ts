@@ -12,6 +12,10 @@ import {
   compileTimeline,
   fpsRational,
 } from '../src/lib/render/compile'
+import { compileAudio } from '../src/lib/render/compileAudio'
+import { createCompileContext } from '../src/lib/render/compileBase'
+import { compileMarkerEffects, compileOverlays } from '../src/lib/render/compileOverlays'
+import { compileVideo } from '../src/lib/render/compileVideo'
 import { docDuration, parseTimelineDoc, type RenderDoc } from '../src/lib/render/doc'
 
 const s = (seconds: number) => Math.round(seconds * 1_000_000)
@@ -192,6 +196,25 @@ describe('fpsRational', () => {
 })
 
 describe('compileTimeline', () => {
+  it('besteht aus Teilen, die nacheinander in denselben Zustand schreiben', () => {
+    const doc = parsed(rawDoc())
+    const ctx = createCompileContext(doc, { sources })
+    expect(ctx).toMatchObject({ f0: 0, f1: 100, frames: 100, t0: 0, t1: 4, fps: '25' })
+    compileVideo(ctx)
+    expect(ctx.chains.at(-1)).toMatch(/\[vout\]$/)
+    const videoInputs = ctx.inputs.filter((a) => a === '-i').length
+    expect(compileOverlays(ctx)).toBeUndefined()
+    compileMarkerEffects(ctx)
+    compileAudio(ctx)
+    expect(ctx.chains.at(-1)).toMatch(/\[aout\]$/)
+    // Eingänge zählen über die Teile fort: Der Ton greift auf den nächsten Index zu.
+    expect(ctx.chains.join(';')).toContain(`[${videoInputs}:a:0]`)
+    const whole = compileTimeline(doc, { sources })
+    expect(ctx.chains.join(';')).toBe(whole.filter)
+    expect(ctx.inputs).toEqual(whole.inputs)
+    expect(ctx.pushInput(['-i', '/x'])).toBe(whole.inputs.filter((a) => a === '-i').length)
+  })
+
   it('verkettet Clips und Lücken je Spur (Snapshot der Argumente)', () => {
     const c = compileTimeline(parsed(rawDoc()), { sources })
     expect(c).toMatchObject({ frames: 100, duration: 4, width: 640, height: 360, fps: '25' })
