@@ -112,19 +112,92 @@ describe('Karaoke: Untertitel und Bearbeiten', () => {
     expect(out[2].data.wordTimes).toBeUndefined()
   })
 
-  it('Kürzen vorn und Teilen verschieben die Wortzeiten mit', () => {
+  it('Verlängern und Kürzen ohne Verlust lassen die Wortzeiten an ihrer Stelle', () => {
     let doc = must(
       insertOverlayClips(
         createDoc(),
-        [text('t', 0, 3, { text: 'a b c', wordTimes: [0, S, 2 * S] })],
+        [text('t', 1, 3, { text: 'a b c', wordTimes: [0.5 * S, S, 2 * S] })],
         'T1',
       ),
     )
-    doc = must(trimClip(doc, 't', 'start', 0.5 * S))
-    expect(texts(doc)[0].data.wordTimes).toEqual([-0.5 * S, 0.5 * S, 1.5 * S])
-    doc = must(splitClip(doc, 't', 2 * S, { ids: () => 'r' }))
+    doc = must(trimClip(doc, 't', 'end', 5 * S))
+    expect(texts(doc)[0].data.wordTimes).toEqual([0.5 * S, S, 2 * S])
+    doc = must(trimClip(doc, 't', 'start', 1.25 * S))
+    expect(texts(doc)[0].data.wordTimes).toEqual([0.25 * S, 0.75 * S, 1.75 * S])
+  })
+
+  it('Kürzen verteilt die Wörter neu, wenn sonst eines nicht mehr leuchten würde', () => {
+    let doc = must(
+      insertOverlayClips(
+        createDoc(),
+        [text('t', 0, 4, { text: 'a b c', wordTimes: [0, S, 3 * S] })],
+        'T1',
+      ),
+    )
+    // Ende auf 2 s: Das dritte Wort (3 s) fiele heraus.
+    doc = must(trimClip(doc, 't', 'end', 2 * S))
+    expect(texts(doc)[0].data.wordTimes).toEqual([0, 0.5 * S, 1.5 * S])
+    // Anfang auf 1 s: Das erste Wort läge vor dem Anfang.
+    doc = must(trimClip(doc, 't', 'start', S))
+    expect(texts(doc)[0].data.wordTimes).toEqual([0, 0.25 * S, 0.75 * S])
+  })
+
+  it('Teilen verteilt die Wörter eines Karaoke-Textes auf beide Teile', () => {
+    let doc = must(
+      insertOverlayClips(
+        createDoc(),
+        [
+          text('t', 1, 3, {
+            text: 'a b  c',
+            karaoke: true,
+            karaokeColor: '#00ff00',
+            wordTimes: [0, S, 2 * S],
+            colorSpans: [{ from: 0, to: 1, color: '#ff0000' }],
+          }),
+        ],
+        'T1',
+      ),
+    )
+    doc = must(splitClip(doc, 't', 2.5 * S, { ids: () => 'r' }))
+    const left = texts(doc).find((c) => c.id === 't')
     const right = texts(doc).find((c) => c.id === 'r')
-    expect(right?.data.wordTimes).toEqual([-2 * S, -S, 0])
+    expect(left?.data).toMatchObject({ text: 'a b', karaoke: true, wordTimes: [0, S] })
+    expect(right?.data).toMatchObject({
+      text: 'c',
+      karaoke: true,
+      karaokeColor: '#00ff00',
+      wordTimes: [0.5 * S],
+    })
+    expect(left?.data.colorSpans).toBeUndefined()
+    expect(right?.duration).toBe(1.5 * S)
+  })
+
+  it('Teilen ohne passende Wortzeiten lässt den Text ganz und verteilt gleichmäßig', () => {
+    // Zeiten passen nicht zum Text (Text wurde geändert).
+    let doc = must(
+      insertOverlayClips(
+        createDoc(),
+        [text('t', 0, 3, { text: 'a b c d', karaoke: true, wordTimes: [0, S, 2 * S] })],
+        'T1',
+      ),
+    )
+    doc = must(splitClip(doc, 't', 2 * S, { ids: () => 'r' }))
+    for (const c of texts(doc)) {
+      expect(c.data.text).toBe('a b c d')
+      expect(c.data.karaoke).toBe(true)
+      expect(c.data.wordTimes).toBeUndefined()
+    }
+    // Alle Wörter vor dem Schnitt: ein Teil bliebe leer.
+    let two = must(
+      insertOverlayClips(
+        createDoc(),
+        [text('u', 0, 3, { text: 'a b', karaoke: true, wordTimes: [0, S] })],
+        'T1',
+      ),
+    )
+    two = must(splitClip(two, 'u', 2 * S, { ids: () => 'r' }))
+    expect(texts(two).map((c) => c.data.wordTimes)).toEqual([undefined, undefined])
+    expect(texts(two).map((c) => c.data.text)).toEqual(['a b', 'a b'])
   })
 
   it('subtitleStyle übernimmt die Hervorhebung des letzten Textes', () => {

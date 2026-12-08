@@ -309,11 +309,17 @@ async function onTranslate(): Promise<void> {
           <label class="field">
             <span>{{ t('timeline.ai.subtitleLanguage') }}</span>
             <select v-model="target" :disabled="running" data-testid="timeline-ai-target">
-              <option value="original">{{ t('ai.target.original') }}</option>
+              <option value="original">
+                {{ t('ai.target.original')
+                }}{{ language === 'auto' ? '' : ` (${t(`ai.lang.${language}`)})` }}
+              </option>
               <option value="de">{{ t('ai.target.de') }}</option>
               <option value="en">{{ t('ai.target.en') }}</option>
             </select>
           </label>
+          <p class="hint" data-testid="timeline-ai-target-hint">
+            {{ t('timeline.ai.subtitleLanguageHint') }}
+          </p>
           <label class="karaoke">
             <input
               v-model="karaoke"
