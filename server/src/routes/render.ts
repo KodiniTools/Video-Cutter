@@ -7,7 +7,14 @@ import { customFontsEnv } from '../lib/customFonts'
 import { jobManager } from '../lib/jobs'
 import { mediaStore } from '../lib/media'
 import { chapterMetadata } from '../lib/render/chapters'
-import { buildRenderArgs, compileTimeline } from '../lib/render/compile'
+import {
+  buildRenderArgs,
+  compileTimeline,
+  filterScriptOption,
+  filterText,
+  needsFilterScript,
+} from '../lib/render/compile'
+import { ffmpegMajor } from '../lib/ffmpeg'
 import { MICROS_PER_SECOND, docDuration, parseTimelineDoc } from '../lib/render/doc'
 import { graphicStore, resolveDocGraphics } from '../lib/render/graphics'
 import { LOSSLESS_BLOCKER_TEXT, buildLosslessArgs, checkLossless } from '../lib/render/lossless'
@@ -66,7 +73,7 @@ export const renderRouter = Router()
  */
 renderRouter.post(
   '/render',
-  express.json({ limit: '2mb' }),
+  express.json({ limit: '8mb' }),
   asyncHandler(async (req, res) => {
     const body = req.body as { doc?: unknown } | undefined
     const parsed = parseTimelineDoc(body?.doc)
@@ -162,8 +169,18 @@ renderRouter.post(
     const outputPath = path.join(config.tmpDir, `${id}-out.mp4`)
     // Texte: Die Untertitel-Datei gehört dem Auftrag und wird danach gelöscht.
     const assPath = compiled.ass === undefined ? null : path.join(config.tmpDir, `${id}-text.ass`)
+    const textOpts = assPath ? { assPath, fontsDir: config.fontsDir } : {}
+    // Sehr langer Filtergraph (viele Marker-Effekte/Grafiken): aus einer Datei lesen.
+    const filter = filterText(compiled, { ...textOpts, output: outputPath, preset: '', crf: 0 })
+    const scriptPath = needsFilterScript(filter)
+      ? path.join(config.tmpDir, `${id}-filter.txt`)
+      : null
+    const filterScript = scriptPath
+      ? { path: scriptPath, option: filterScriptOption(await ffmpegMajor()) }
+      : undefined
     const args = buildRenderArgs(compiled, {
-      ...(assPath ? { assPath, fontsDir: config.fontsDir } : {}),
+      ...textOpts,
+      ...(filterScript ? { filterScript } : {}),
       ...(chaptersPath ? { chaptersPath } : {}),
       output: outputPath,
       preset: 'medium',
@@ -172,6 +189,7 @@ renderRouter.post(
     })
     // Verwendete Videos für die Dauer des Exports gegen Löschen sperren.
     if (assPath) await writeFile(assPath, compiled.ass ?? '', 'utf8')
+    if (scriptPath) await writeFile(scriptPath, filter, 'utf8')
     await writeChapters()
     const refs = Object.keys(sources)
     mediaStore.acquire(refs)
@@ -179,7 +197,7 @@ renderRouter.post(
       id,
       inputPath: '',
       ownsInput: false,
-      extraInputPaths: [assPath, chaptersPath].filter((p): p is string => p !== null),
+      extraInputPaths: [assPath, chaptersPath, scriptPath].filter((p): p is string => p !== null),
       mediaRefs: refs,
       outputPath,
       outputName: settings.outputName,

@@ -10,6 +10,7 @@ import { clipGraphic } from '@/timeline/graphics'
 import {
   findClip,
   MARKER_EFFECTS,
+  MAX_MARKERS,
   type Clip,
   type MarkerEffectKind,
   type OpError,
@@ -114,7 +115,8 @@ function applyMarkers(): void {
   const { added, dropped } = r.info
   if (added === 0 && dropped === 0) return show(t('timeline.beats.markersNone'))
   let text = t('timeline.beats.markersAdded', { n: added })
-  if (dropped > 0) text += ` ${t('timeline.beats.markersDropped', { n: dropped })}`
+  if (dropped > 0)
+    text += ` ${t('timeline.beats.markersDropped', { n: dropped, max: MAX_MARKERS })}`
   show(text, dropped > 0)
 }
 

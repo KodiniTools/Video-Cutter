@@ -2184,7 +2184,7 @@ export function replaceWithOverlay(
 
 // --- Marker -----------------------------------------------------------------
 
-export const MAX_MARKERS = 200
+export const MAX_MARKERS = 2000
 export const MAX_MARKER_LABEL = 60
 
 const markerLabel = (label: string | undefined): string =>

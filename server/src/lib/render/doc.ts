@@ -324,7 +324,7 @@ export interface DocMarker {
   label: string
 }
 
-export const MAX_MARKERS = 200
+export const MAX_MARKERS = 2000
 export const MAX_MARKER_LABEL = 60
 
 /**
@@ -391,7 +391,7 @@ export interface DocLimits {
 
 export const DEFAULT_DOC_LIMITS: DocLimits = {
   maxTracks: 16,
-  maxClips: 500,
+  maxClips: 3000,
   maxDuration: 4 * 60 * 60 * MICROS_PER_SECOND,
   maxSide: 3840,
 }
