@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { config } from '../config'
 
 export interface RunHandle {
@@ -86,4 +86,21 @@ export function runFfmpeg(
       proc.kill('SIGKILL')
     },
   }
+}
+
+/** Hauptversion aus der ersten Zeile von `ffmpeg -version` (z. B. „ffmpeg version 6.1.1-…“ → 6). */
+export function parseFfmpegMajor(text: string): number | null {
+  const m = /ffmpeg version n?(\d+)\./.exec(text)
+  return m ? Number(m[1]) : null
+}
+
+let majorPromise: Promise<number | null> | null = null
+/** Hauptversion des installierten FFmpeg (einmal ermittelt; `null` = unbekannt). */
+export function ffmpegMajor(): Promise<number | null> {
+  majorPromise ??= new Promise((resolve) => {
+    execFile(config.ffmpegPath, ['-version'], { timeout: 10_000 }, (err, stdout) =>
+      resolve(err ? null : parseFfmpegMajor(String(stdout))),
+    )
+  })
+  return majorPromise
 }

@@ -740,11 +740,16 @@ export function compileTimeline(doc: RenderDoc, opts: CompileOptions): CompiledT
       const factor = height / g.refHeight
       const w = Math.max(1, Math.round(image.width * factor))
       const h = Math.max(1, Math.round(image.height * factor))
+      // Das Bild läuft nur rund um seine Einblendzeit mit (ein Bild Vorlauf,
+      // zwei Bilder Nachlauf) statt über das ganze Stück: Bei hunderten
+      // Grafiken (Elemente an Takt-Markern) dauerte der Export sonst Stunden.
+      const from = Math.max(t0, start - secondsOf(1))
+      const span = Math.min(t1, end) - from + secondsOf(2)
       const pre = [
-        `setpts=PTS+${sec(t0)}/TB`,
+        `setpts=PTS+${sec(from)}/TB`,
         ...(w === image.width && h === image.height ? [] : [`scale=${w}:${h}`]),
       ]
-      inputs.push('-loop', '1', '-framerate', fps, '-t', sec(duration + 1), '-i', image.path)
+      inputs.push('-loop', '1', '-framerate', fps, '-t', sec(span), '-i', image.path)
       const index = inputCount++
       const overlay = {
         width: w,
@@ -764,7 +769,8 @@ export function compileTimeline(doc: RenderDoc, opts: CompileOptions): CompiledT
       }
       graphics.push({
         index,
-        filter: (i, o) => graphicFilter(overlay, index, `[${i}]`, `[${o}]`, width, height, pre),
+        filter: (i, o) =>
+          graphicFilter(overlay, index, `[${i}]`, `[${o}]`, width, height, pre, true),
       })
     }
   }
@@ -983,6 +989,12 @@ export interface EncodeOptions {
   fontsDir?: string
   /** Pfad einer FFMETADATA-Datei mit Kapiteln (siehe `chapterMetadata`). */
   chaptersPath?: string
+  /**
+   * Filtergraph aus einer Datei lesen statt als Argument (siehe
+   * {@link needsFilterScript}): Pfad der Datei mit dem Inhalt von
+   * {@link filterText} und der passende FFmpeg-Schalter.
+   */
+  filterScript?: { path: string; option: string }
 }
 
 /** Setzt die Pfade für die Text-Datei in den Filter ein. */
@@ -993,6 +1005,30 @@ function resolveFilter(compiled: CompiledTimeline, enc: EncodeOptions): string {
   return compiled.filter
     .replace(ASS_PLACEHOLDER, () => escapeFilterPath(enc.assPath as string))
     .replace(FONTS_PLACEHOLDER, () => escapeFilterPath(enc.fontsDir as string))
+}
+
+/** Der fertige Filtergraph (Platzhalter für Texte eingesetzt). */
+export function filterText(compiled: CompiledTimeline, enc: EncodeOptions): string {
+  return resolveFilter(compiled, enc)
+}
+
+/**
+ * Ab dieser Länge kommt der Filtergraph in eine Datei: Ein einzelnes
+ * Argument darf unter Linux höchstens 128 KiB lang sein (sonst E2BIG), und
+ * viele Marker-Effekte oder Grafiken sprengen das.
+ */
+export const FILTER_SCRIPT_MIN = 60_000
+export function needsFilterScript(filter: string): boolean {
+  return Buffer.byteLength(filter, 'utf8') >= FILTER_SCRIPT_MIN
+}
+
+/**
+ * Schalter, mit dem FFmpeg den Filtergraph aus einer Datei liest: bis
+ * Version 6 `-filter_complex_script`, ab 7 `-/filter_complex` (der alte
+ * Schalter ist dort veraltet und fällt später weg).
+ */
+export function filterScriptOption(ffmpegMajor: number | null): string {
+  return ffmpegMajor !== null && ffmpegMajor >= 7 ? '-/filter_complex' : '-filter_complex_script'
 }
 
 /** Vollständige FFmpeg-Argumente für ein kompiliertes Stück (H.264 + AAC in MP4). */
@@ -1007,8 +1043,9 @@ export function buildRenderArgs(compiled: CompiledTimeline, enc: EncodeOptions):
           ...['-map_chapters', String(compiled.inputs.filter((a) => a === '-i').length)],
         ]
       : []),
-    '-filter_complex',
-    resolveFilter(compiled, enc),
+    ...(enc.filterScript
+      ? [enc.filterScript.option, enc.filterScript.path]
+      : ['-filter_complex', resolveFilter(compiled, enc)]),
     '-map',
     '[vout]',
     '-map',

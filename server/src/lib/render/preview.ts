@@ -3,11 +3,14 @@ import { mkdir, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/pro
 import path from 'node:path'
 import { config } from '../../config'
 import { customFontsEnv } from '../customFonts'
-import { runFfmpeg, type RunHandle } from '../ffmpeg'
+import { ffmpegMajor, runFfmpeg, type RunHandle } from '../ffmpeg'
 import {
   buildRenderArgs,
   compileTimeline,
+  filterScriptOption,
+  filterText,
   fpsRational,
+  needsFilterScript,
   type CompiledTimeline,
   type RenderGraphic,
   type RenderSource,
@@ -340,11 +343,21 @@ export class PreviewStore {
     // Texte: Untertitel-Datei neben dem Abschnitt, nach dem Rendern wieder weg.
     const assPath = job.compiled.ass === undefined ? null : path.join(this.dir, `${job.key}.ass`)
     const started = Date.now()
+    let scriptPath: string | null = null
     try {
       if (assPath) await writeFile(assPath, job.compiled.ass ?? '', 'utf8')
+      const textOpts = assPath ? { assPath, fontsDir: config.fontsDir } : {}
+      const filter = filterText(job.compiled, { ...job.encode, ...textOpts, output: tmp })
+      if (needsFilterScript(filter)) {
+        scriptPath = path.join(this.dir, `${job.key}.filter.txt`)
+        await writeFile(scriptPath, filter, 'utf8')
+      }
       const args = buildRenderArgs(job.compiled, {
         ...job.encode,
-        ...(assPath ? { assPath, fontsDir: config.fontsDir } : {}),
+        ...textOpts,
+        ...(scriptPath
+          ? { filterScript: { path: scriptPath, option: filterScriptOption(await ffmpegMajor()) } }
+          : {}),
         output: tmp,
         threads: this.threads,
         gop: Math.max(1, Math.round(job.compiled.frames / job.compiled.duration)),
@@ -382,6 +395,7 @@ export class PreviewStore {
       }
     } finally {
       if (assPath) await rm(assPath, { force: true }).catch(() => {})
+      if (scriptPath) await rm(scriptPath, { force: true }).catch(() => {})
       job.handle = undefined
       this.active--
       this.pump()

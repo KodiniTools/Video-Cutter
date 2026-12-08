@@ -13,6 +13,7 @@ import BeatPanel from '@/components/timeline/BeatPanel.vue'
 import { i18n } from '@/i18n'
 import { useTimelineStore } from '@/stores/timeline'
 import {
+  addBeatMarkers,
   beatElementIds,
   pickBeatMarkers,
   placeAtBeatMarkers,
@@ -89,6 +90,24 @@ describe('Elemente an Takt-Markern: Befehle', () => {
     expect(r.doc.tracks).toHaveLength(1)
     expect(findClip(r.doc, 'tpl')?.clip.marker).toBeUndefined()
     expect(validateDoc(r.doc)).toEqual([])
+  })
+
+  it('ein ganzes Lied: 743 Takt-Marker mit Effekt und an jedem ein Element', () => {
+    // 5:15 min bei 141,5 BPM wie im gemeldeten Fall (früher war bei 200 Markern Schluss).
+    const times = Array.from({ length: 743 }, (_, i) => Math.round(((i + 1) * s(315)) / 744))
+    let doc = must(addTrack(createDoc(), { id: 'T1', kind: 'overlay', name: 'T1' }))
+    doc = must(insertClip(doc, 'T1', text('tpl', 0, s(0.2))))
+    const started = performance.now()
+    const marked = addBeatMarkers(doc, times, { effect: 'flash', ids })
+    if (!marked.ok) throw new Error(marked.error)
+    expect(marked.info).toEqual({ added: 743, dropped: 0 })
+    expect(marked.doc.markers.every((m) => m.beat && m.effect?.kind === 'flash')).toBe(true)
+    const r = placeAtBeatMarkers(marked.doc, ['tpl'], { from: 1, to: 743, every: 1 }, { ids })
+    if (!r.ok) throw new Error(r.error)
+    expect(r.info).toEqual({ placed: 743, skipped: 0, shortened: 0 })
+    expect(r.doc.tracks).toHaveLength(1)
+    expect(validateDoc(r.doc)).toEqual([])
+    expect(performance.now() - started).toBeLessThan(5000)
   })
 
   it('gesetzte Elemente wandern mit ihrem Marker', () => {

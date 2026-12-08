@@ -308,5 +308,45 @@ export function markerEffectFilters(
       }
     }
   }
+  return mergeEnables(out)
+}
+
+/** Höchstens so viele Zeitfenster je zusammengefasstem Filter (Länge des Ausdrucks). */
+export const MAX_ENABLE_TERMS = 150
+
+/**
+ * Fasst gleiche Filter mit verschiedenen Zeitfenstern zu einem zusammen
+ * (`enable='a+b+…'`). Mit Effekten an hunderten Takt-Markern stünden sonst
+ * tausende Filter hintereinander, und jeder kostet je Bild Zeit, auch wenn
+ * er gerade nichts tut (gemessen: 743 Blitze machten den Export 5× langsamer).
+ * Die Reihenfolge richtet sich nach dem ersten Vorkommen; ein einzelner
+ * Filter bleibt unverändert.
+ */
+export function mergeEnables(filters: readonly string[]): string[] {
+  const groups = new Map<string, string[]>()
+  const order: Array<{ head: string } | { plain: string }> = []
+  for (const f of filters) {
+    const m = /^(.*):enable='([^']*)'$/.exec(f)
+    if (!m) {
+      order.push({ plain: f })
+      continue
+    }
+    const terms = groups.get(m[1])
+    if (terms) terms.push(m[2])
+    else {
+      groups.set(m[1], [m[2]])
+      order.push({ head: m[1] })
+    }
+  }
+  const out: string[] = []
+  for (const o of order) {
+    if ('plain' in o) {
+      out.push(o.plain)
+      continue
+    }
+    const terms = groups.get(o.head) ?? []
+    for (let i = 0; i < terms.length; i += MAX_ENABLE_TERMS)
+      out.push(`${o.head}:enable='${terms.slice(i, i + MAX_ENABLE_TERMS).join('+')}'`)
+  }
   return out
 }

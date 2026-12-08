@@ -71,7 +71,7 @@ export const previewRouter = Router()
  */
 previewRouter.post(
   '/preview/plan',
-  express.json({ limit: '2mb' }),
+  express.json({ limit: '8mb' }),
   asyncHandler(async (req, res) => {
     const body = req.body as { doc?: unknown; at?: unknown; full?: unknown } | undefined
     const parsed = parseTimelineDoc(body?.doc)

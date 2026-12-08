@@ -3,12 +3,23 @@ import { execFileSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { buildRenderArgs, compileTimeline } from '../src/lib/render/compile'
+import { writeFileSync } from 'node:fs'
+import { parseFfmpegMajor } from '../src/lib/ffmpeg'
+import {
+  buildRenderArgs,
+  compileTimeline,
+  FILTER_SCRIPT_MIN,
+  filterScriptOption,
+  filterText,
+  needsFilterScript,
+} from '../src/lib/render/compile'
 import { parseTimelineDoc, type RenderDoc } from '../src/lib/render/doc'
 import {
   effectEnvelope,
   markerEffectFilters,
   markerEffectLayers,
+  MAX_ENABLE_TERMS,
+  mergeEnables,
   noise3,
 } from '../src/lib/render/effects'
 
@@ -190,6 +201,35 @@ describe('Drop-Effekte mit echtem FFmpeg', () => {
     const e2 = pixel(part, 0, 0, 0)
     expect(e2[1] - e2[0]).toBeGreaterThan(80)
   })
+  it('Blitz an jedem von 18 Schlägen, Filtergraph aus der Datei', () => {
+    const markers = Array.from({ length: 18 }, (_, i) => ({
+      id: `m${i}`,
+      at: s(0.2 * (i + 1)),
+      label: '',
+      beat: true,
+      effect: effect({ duration: s(0.1) }),
+    }))
+    const doc = parsed(rawDoc(markers))
+    const c = compileTimeline(doc, { sources: real })
+    const out = path.join(dir, 'many.mp4')
+    const enc = { output: out, preset: 'ultrafast', crf: 16 }
+    const script = path.join(dir, 'many-filter.txt')
+    writeFileSync(script, filterText(c, enc), 'utf8')
+    const major = parseFfmpegMajor(String(execFileSync('ffmpeg', ['-version'])))
+    execFileSync(
+      'ffmpeg',
+      buildRenderArgs(c, {
+        ...enc,
+        filterScript: { path: script, option: filterScriptOption(major) },
+      }),
+      { stdio: 'ignore' },
+    )
+    expect(pixel(out, 4)[0]).toBeLessThan(50) // vor dem ersten Schlag
+    // Schläge alle 5 Bilder ab Bild 5: hell am Schlag, dunkel davor.
+    for (const n of [5, 10, 45, 90]) expect(pixel(out, n)[0]).toBeGreaterThan(150)
+    for (const n of [9, 14, 49, 94]) expect(pixel(out, n)[0]).toBeLessThan(50)
+  }, 120_000)
+
   it('Stroboskop wechselt hell und dunkel', () => {
     const doc = parsed(
       rawDoc([
@@ -271,6 +311,73 @@ describe('Drop-Effekte mit echtem FFmpeg', () => {
     expect(warm[0] - warm[2]).toBeGreaterThan(5)
     const grey = pixel(out, 32)
     expect(Math.abs(grey[0] - grey[2])).toBeLessThan(4)
+  })
+})
+
+describe('Effekte an hunderten Takt-Markern', () => {
+  /** Blitz an jedem Schlag: 743 Schläge in 315 s wie in einem ganzen Lied. */
+  const beats = (n: number, len: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `m${i}`,
+      at: s(Math.round(((i + 0.5) * len * 25) / n) / 25),
+      label: '',
+      beat: true,
+      effect: effect({ duration: s(0.2) }),
+    }))
+
+  it('mergeEnables fasst gleiche Filter zusammen und lässt einzelne unverändert', () => {
+    expect(mergeEnables(["a=1:enable='x'", 'null', "b=2:enable='y'", "a=1:enable='z'"])).toEqual([
+      "a=1:enable='x+z'",
+      'null',
+      "b=2:enable='y'",
+    ])
+    const many = Array.from({ length: MAX_ENABLE_TERMS + 1 }, (_, i) => `a=1:enable='t${i}'`)
+    const merged = mergeEnables(many)
+    expect(merged).toHaveLength(2)
+    expect(merged[1]).toBe(`a=1:enable='t${MAX_ENABLE_TERMS}'`)
+  })
+
+  it('braucht für 743 Blitze nur wenige Filter statt tausender', () => {
+    const doc = parsed(rawDoc(beats(743, 315)))
+    expect(doc.effects).toHaveLength(743)
+    const fx = markerEffectFilters(doc.effects ?? [], {
+      t0: 0,
+      t1: 315,
+      frameSec: 0.04,
+      width: 1280,
+      height: 720,
+    })
+    // 5 Stufen je Blitz, je Stufe 743 Zeitfenster in Gruppen zu MAX_ENABLE_TERMS.
+    // (die letzte, fast durchsichtige Stufe fällt weg).
+    expect(fx.length).toBe(4 * Math.ceil(743 / MAX_ENABLE_TERMS))
+    expect(fx.join(',').match(/gte\(t,/g)).toHaveLength(4 * 743)
+  })
+
+  it('wählt den Schalter für die Filter-Datei nach der FFmpeg-Version', () => {
+    expect(parseFfmpegMajor('ffmpeg version 6.1.1-3ubuntu5 Copyright (c) 2000-2023')).toBe(6)
+    expect(parseFfmpegMajor('ffmpeg version n7.1 Copyright')).toBe(7)
+    expect(parseFfmpegMajor('ffmpeg version N-112345-gabcdef')).toBeNull()
+    expect(filterScriptOption(6)).toBe('-filter_complex_script')
+    expect(filterScriptOption(null)).toBe('-filter_complex_script')
+    expect(filterScriptOption(7)).toBe('-/filter_complex')
+    expect(needsFilterScript('x'.repeat(FILTER_SCRIPT_MIN - 1))).toBe(false)
+    expect(needsFilterScript('x'.repeat(FILTER_SCRIPT_MIN))).toBe(true)
+  })
+
+  it('liest einen langen Filtergraph aus der Datei statt als Argument', () => {
+    const c = compileTimeline(parsed(rawDoc(beats(40, 4))), { sources })
+    const enc = { output: '/o.mp4', preset: 'ultrafast', crf: 20 }
+    const inline = buildRenderArgs(c, enc)
+    expect(inline[inline.indexOf('-filter_complex') + 1]).toBe(filterText(c, enc))
+    const viaFile = buildRenderArgs(c, {
+      ...enc,
+      filterScript: { path: '/tmp/f.txt', option: '-filter_complex_script' },
+    })
+    expect(viaFile).not.toContain('-filter_complex')
+    expect(viaFile[viaFile.indexOf('-filter_complex_script') + 1]).toBe('/tmp/f.txt')
+    expect(viaFile.filter((a) => a !== '-filter_complex_script' && a !== '/tmp/f.txt')).toEqual(
+      inline.filter((a) => a !== '-filter_complex' && a !== filterText(c, enc)),
+    )
   })
 })
 

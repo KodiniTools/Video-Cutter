@@ -214,7 +214,7 @@ describe('compileTimeline mit Grafiken', () => {
       '-framerate',
       '25',
       '-t',
-      '4.000000',
+      '1.120000',
       '-i',
       '/g/x.png',
     ])
@@ -222,8 +222,9 @@ describe('compileTimeline mit Grafiken', () => {
     const at = chains.findIndex((x) => x.startsWith('[vplain]'))
     expect(chains.slice(at, at + 4)).toEqual([
       '[vplain]setpts=PTS+0.000000/TB[gbase2]',
-      '[1:v]format=rgba,setpts=PTS+0.000000/TB[g1]',
-      "[gbase2][g1]overlay=x=270:y=150:enable='gte(t,0.519)*lt(t,1.519)':shortest=1[gmix3]",
+      // Die Grafik läuft nur rund um ihre Zeit mit: ein Bild vorher, zwei danach.
+      '[1:v]format=rgba,setpts=PTS+0.480000/TB[g1]',
+      "[gbase2][g1]overlay=x=270:y=150:enable='gte(t,0.519)*lt(t,1.519)':eof_action=pass[gmix3]",
       '[gmix3]setpts=PTS-STARTPTS,format=yuv420p[vout]',
     ])
     expect(c.filter.match(/\[vout\]/g)).toHaveLength(1)
@@ -401,6 +402,13 @@ describe('GraphicStore und echtes FFmpeg', () => {
     expect(near(pixel(whole, 1.0, 206, 176), red)).toBe(true)
     expect(near(pixel(whole, 1.0, 316, 116), red)).toBe(true)
     expect(near(pixel(whole, 2.0, 316, 176), red)).toBe(true)
+    // Bildgenau: letztes Bild davor ohne, erstes und letztes Bild mit Grafik.
+    expect(near(pixel(whole, 0.47, 316, 176), red)).toBe(true)
+    expect(near(pixel(whole, 0.51, 316, 176), green)).toBe(true)
+    expect(near(pixel(whole, 1.47, 316, 176), green)).toBe(true)
+    expect(near(pixel(whole, 1.51, 316, 176), red)).toBe(true)
+    // Das Video läuft nach der Grafik weiter (endet nicht mit ihr).
+    expect(near(pixel(whole, 2.9, 316, 176), red)).toBe(true)
 
     // Abschnitt 1–2 s in halber Größe: Grafik endet nach 0,5 s und ist halb so groß.
     const part = render('part', {

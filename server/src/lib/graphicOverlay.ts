@@ -258,6 +258,12 @@ export function graphicFilter(
    * die Maße **nach** diesen Filtern.
    */
   pre: readonly string[] = [],
+  /**
+   * Die Grafik liefert nur Bilder rund um ihre Einblendzeit (Timeline-Editor,
+   * viele Grafiken): Vor ihrem ersten und nach ihrem letzten Bild läuft das
+   * Video unverändert durch, statt mit der Grafik zu enden.
+   */
+  windowed = false,
 ): string {
   const dur = g.end - g.start
   const sp = g.animSpeed ?? 1
@@ -443,7 +449,7 @@ export function graphicFilter(
   return (
     `${src.join(',')}${gLabel};` +
     `${inLabel}${gLabel}overlay=x=${x}:y=${y}` +
-    `:enable='gte(t,${from})*lt(t,${to})${blink}':shortest=1${outLabel}`
+    `:enable='gte(t,${from})*lt(t,${to})${blink}':${windowed ? 'eof_action=pass' : 'shortest=1'}${outLabel}`
   )
 }
 

@@ -10,6 +10,7 @@ import { jobManager } from '../src/lib/jobs'
 import { mediaStore } from '../src/lib/media'
 import { probeMedia } from '../src/lib/probe'
 import { cutRouter } from '../src/routes/cut'
+import { compileTimeline, needsFilterScript } from '../src/lib/render/compile'
 import { parseTimelineDoc } from '../src/lib/render/doc'
 import { buildLosslessArgs, checkLossless } from '../src/lib/render/lossless'
 import {
@@ -175,6 +176,35 @@ describe('POST /api/render', () => {
     expect(jobManager.getSnapshot(jobId)).toBeUndefined()
     await expect(stat(source)).resolves.toBeTruthy()
   }, 30_000)
+
+  it('rendert Effekte an 800 Markern: Filtergraph zu lang für ein Argument', async () => {
+    const markers = Array.from({ length: 800 }, (_, i) => ({
+      id: `m${i}`,
+      at: i * 2500,
+      label: '',
+      beat: true,
+      effect: { kind: 'flash', color: '#FFFFFF', intensity: 1, duration: s(0.4) },
+    }))
+    const video = { id: 'c1', kind: 'video', asset: mediaId, start: 0, duration: s(2), sourceIn: 0 }
+    const raw = { ...doc([{ ...video, speed: 1 }]), markers }
+    const parsedDoc = parseTimelineDoc(raw)
+    if (!parsedDoc.ok) throw new Error(JSON.stringify(parsedDoc.errors))
+    const compiled = compileTimeline(parsedDoc.doc, {
+      sources: { [mediaId]: { path: source, hasAudio: true } },
+    })
+    // Als Argument wäre das mehr als die 128 KiB, die Linux je Argument zulässt.
+    expect(Buffer.byteLength(compiled.filter)).toBeGreaterThan(128 * 1024)
+    expect(needsFilterScript(compiled.filter)).toBe(true)
+
+    const res = await post({ doc: raw, quality: 'small' })
+    expect(res.status).toBe(202)
+    const { jobId } = (await res.json()) as { jobId: string }
+    for (let i = 0; i < 1200 && jobManager.getSnapshot(jobId)?.state === 'processing'; i++)
+      await new Promise((r) => setTimeout(r, 50))
+    expect(jobManager.getSnapshot(jobId)).toMatchObject({ state: 'done', progress: 100 })
+    const info = await probeMedia(jobManager.getOutput(jobId)!.path)
+    expect(info.duration).toBeCloseTo(2, 1)
+  }, 90_000)
 
   const clip = (over: Record<string, unknown> = {}) => ({
     id: 'c1',
