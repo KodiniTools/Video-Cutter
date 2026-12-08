@@ -5,7 +5,12 @@ import os from 'node:os'
 import path from 'node:path'
 import { buildRenderArgs, compileTimeline } from '../src/lib/render/compile'
 import { parseTimelineDoc, type RenderDoc } from '../src/lib/render/doc'
-import { effectEnvelope, markerEffectFilters } from '../src/lib/render/effects'
+import {
+  effectEnvelope,
+  markerEffectFilters,
+  markerEffectLayers,
+  noise3,
+} from '../src/lib/render/effects'
 
 const s = (seconds: number) => Math.round(seconds * 1_000_000)
 
@@ -202,5 +207,97 @@ describe('Drop-Effekte mit echtem FFmpeg', () => {
     expect(pixel(out, 29)[0]).toBeLessThan(50)
     expect(pixel(out, 31)[0]).toBeGreaterThan(200)
     expect(pixel(out, 55)[0]).toBeLessThan(50)
+  })
+
+  /** Anteil heller Bildpunkte (Luma > 150) in Bild `n`. */
+  const brightShare = (file: string, n: number) => {
+    const raw = execFileSync('ffmpeg', [
+      ...['-v', 'error', '-i', file],
+      ...['-vf', `select=eq(n\\,${n}),format=gray`, '-frames:v', '1'],
+      ...['-f', 'rawvideo', 'pipe:1'],
+    ])
+    let bright = 0
+    for (const v of raw) if (v > 150) bright++
+    return bright / raw.length
+  }
+
+  it('Film-Looks: Sepia tönt, Kratzer und Staub nur im Fenster, auch im Abschnitt', () => {
+    const doc = parsed(
+      rawDoc([
+        { id: 'm', at: s(0.4), label: '', effect: effect({ kind: 'sepia', duration: s(1) }) },
+        {
+          id: 'n',
+          at: s(2),
+          label: '',
+          effect: effect({ kind: 'scratches', color: '#ffffff', duration: s(1) }),
+        },
+        {
+          id: 'o',
+          at: s(3.2),
+          label: '',
+          effect: effect({ kind: 'dust', color: '#ffffff', duration: s(0.8) }),
+        },
+      ]),
+    )
+    const out = render(doc, 'looks.mp4')
+    const before = pixel(out, 2)
+    expect(Math.abs(before[0] - before[2])).toBeLessThan(4)
+    const tinted = pixel(out, 20)
+    expect(tinted[0] - tinted[2]).toBeGreaterThan(8)
+    expect(brightShare(out, 40)).toBe(0)
+    expect(brightShare(out, 60)).toBeGreaterThan(0.002) // Kratzer
+    expect(brightShare(out, 90)).toBeGreaterThan(0.0005) // Staub
+    // Vorschau-Abschnitt mitten im Kratzer-Effekt.
+    const part = render(doc, 'looks-part.mp4', { start: s(2.4), end: s(2.8) })
+    expect(brightShare(part, 3)).toBeGreaterThan(0.002)
+  })
+
+  it('Vintage, Schwarzweiß, Korn, Flackern und Glitch laufen durch', () => {
+    const kinds = ['vintage', 'bw', 'grain', 'flicker', 'glitch']
+    const doc = parsed(
+      rawDoc(
+        kinds.map((kind, i) => ({
+          id: kind,
+          at: s(0.2 + i * 0.75),
+          label: '',
+          effect: effect({ kind, duration: s(0.7), color: '#1a1208' }),
+        })),
+      ),
+    )
+    expect(doc.effects?.map((e) => e.kind)).toEqual(kinds)
+    const out = render(doc, 'looks2.mp4')
+    // Vintage (0,2–0,9 s) tönt warm, Schwarzweiß (0,95–1,65 s) bleibt neutral.
+    const warm = pixel(out, 12)
+    expect(warm[0] - warm[2]).toBeGreaterThan(5)
+    const grey = pixel(out, 32)
+    expect(Math.abs(grey[0] - grey[2])).toBeLessThan(4)
+  })
+})
+
+describe('Film-Looks: Filtergraph', () => {
+  const look = (kind: string, seconds: number) => ({
+    at: s(1),
+    kind: kind as never,
+    color: '#1a1208',
+    intensity: 1,
+    duration: s(seconds),
+    rate: 8,
+  })
+  const opts = { t0: 0, t1: 120, frameSec: 0.04, width: 1920, height: 1080 }
+
+  it('bleibt bei 60 s Vintage und Glitch kurz (Argumentlänge)', () => {
+    const fx = markerEffectFilters([look('vintage', 60), look('glitch', 60)], opts)
+    const layers = markerEffectLayers([look('vintage', 60)], opts)
+    const total = fx.join(',').length + layers.flatMap((l) => l.chains).join(';').length
+    expect(layers).toHaveLength(2) // Kratzer + Staub
+    expect(total).toBeLessThan(40_000)
+  })
+
+  it('Ebenen nur im Abschnitt, Zufall fest je Effekt', () => {
+    expect(markerEffectLayers([look('dust', 1)], { ...opts, t0: 3, t1: 4 })).toEqual([])
+    const [l] = markerEffectLayers([look('scratches', 4)], { ...opts, t0: 2, t1: 3 })
+    expect([l.from, l.to]).toEqual([2, 3])
+    expect(noise3(7, 3, 1)).toBe(noise3(7, 3, 1))
+    expect(noise3(7, 3, 1)).not.toBe(noise3(7, 4, 1))
   })
 })

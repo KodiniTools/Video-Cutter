@@ -269,13 +269,28 @@ export interface OverlayTrack extends TrackBase {
 export type Track = VideoTrack | AudioTrack | OverlayTrack
 
 /** Drop-Effekte am Marker (nach Muster des Beat-Drops im Visualizer). */
-export const MARKER_EFFECTS = ['flash', 'burst', 'strobe', 'vignette'] as const
+export const MARKER_EFFECTS = [
+  'flash',
+  'burst',
+  'strobe',
+  'vignette',
+  'vintage',
+  'sepia',
+  'bw',
+  'grain',
+  'scratches',
+  'dust',
+  'flicker',
+  'glitch',
+] as const
 export type MarkerEffectKind = (typeof MARKER_EFFECTS)[number]
 
 /**
  * Effekt ab dem Marker: Blitz (klingt ab), Farbblitz (steigt kurz an, klingt
- * ab), Stroboskop (`rate` Blitze je Sekunde) oder Vignetten-Puls (farbiger
- * Rand). Gerechnet wird auf dem Server über dem fertigen Bild.
+ * ab), Stroboskop (`rate` Blitze je Sekunde), Vignetten-Puls (farbiger
+ * Rand) oder Film-Look über die ganze Dauer: Vintage (alles zusammen),
+ * Sepia, Schwarzweiß, Filmkorn, Kratzer, Staub, Flackern, Glitch.
+ * Gerechnet wird auf dem Server über dem fertigen Bild.
  */
 export interface MarkerEffect {
   kind: MarkerEffectKind

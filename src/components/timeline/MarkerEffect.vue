@@ -5,6 +5,7 @@ import RangeSpinner from './RangeSpinner.vue'
 import { useTimelineStore } from '@/stores/timeline'
 import {
   DEFAULT_MARKER_EFFECTS,
+  EFFECTS_WITH_COLOR,
   MARKER_EFFECTS,
   MAX_EFFECT_DURATION,
   MAX_STROBE_RATE,
@@ -30,6 +31,9 @@ const { t } = useI18n()
 const store = useTimelineStore()
 
 const effect = computed(() => props.marker.effect ?? null)
+/** Kurze Drop-Effekte und Film-Looks (über die ganze Dauer) getrennt in der Auswahl. */
+const DROP_KINDS: readonly MarkerEffectKind[] = ['flash', 'burst', 'strobe', 'vignette']
+const LOOK_KINDS = MARKER_EFFECTS.filter((k) => !DROP_KINDS.includes(k))
 let editing = false
 
 function apply(patch: Partial<MarkerEffect> | null): void {
@@ -80,13 +84,20 @@ onBeforeUnmount(commit)
         @keydown.stop
       >
         <option value="">{{ t('timeline.marker.effect.none') }}</option>
-        <option v-for="k in MARKER_EFFECTS" :key="k" :value="k">
-          {{ t(`timeline.marker.effect.kinds.${k}`) }}
-        </option>
+        <optgroup :label="t('timeline.marker.effect.groups.drop')">
+          <option v-for="k in DROP_KINDS" :key="k" :value="k">
+            {{ t(`timeline.marker.effect.kinds.${k}`) }}
+          </option>
+        </optgroup>
+        <optgroup :label="t('timeline.marker.effect.groups.look')">
+          <option v-for="k in LOOK_KINDS" :key="k" :value="k">
+            {{ t(`timeline.marker.effect.kinds.${k}`) }}
+          </option>
+        </optgroup>
       </select>
     </label>
     <template v-if="effect">
-      <label class="field">
+      <label v-if="EFFECTS_WITH_COLOR.includes(effect.kind)" class="field">
         <span class="caption">{{ t('timeline.marker.effect.color') }}</span>
         <input
           type="color"

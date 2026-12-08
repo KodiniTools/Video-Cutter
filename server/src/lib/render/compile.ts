@@ -1,7 +1,7 @@
 import { LOUDNORM_FILTER, PROGRESS, XFADE_TYPES, atempoChain, buildCropFilter } from '../args'
 import { graphicFilter } from '../graphicOverlay'
 import { buildAss, escapeFilterPath, type TextOverlay } from '../textOverlay'
-import { markerEffectFilters } from './effects'
+import { markerEffectFilters, markerEffectLayers } from './effects'
 import {
   MICROS_PER_SECOND,
   clipEnd,
@@ -803,12 +803,23 @@ export function compileTimeline(doc: RenderDoc, opts: CompileOptions): CompiledT
     width,
     height,
   })
-  if (fx.length > 0) {
+  // Kratzer und Staub: eigene Ebenen (Rauschen als Alpha), über alles gelegt.
+  const lookLayers = markerEffectLayers(doc.effects ?? [], { t0, t1, width, height })
+  if (fx.length > 0 || lookLayers.length > 0) {
     const last = chains.length - 1
     chains[last] = chains[last].replace(/\[vout\]$/, '[vprefx]')
-    chains.push(
-      `[vprefx]setpts=PTS+${sec(t0)}/TB,${fx.join(',')},setpts=PTS-STARTPTS,format=yuv420p[vout]`,
-    )
+    let cur = 'vfx0'
+    chains.push(`[vprefx]setpts=PTS+${sec(t0)}/TB${fx.length ? `,${fx.join(',')}` : ''}[${cur}]`)
+    lookLayers.forEach((layer, k) => {
+      chains.push(...layer.chains)
+      const next = `vfx${k + 1}`
+      chains.push(
+        `[${cur}][${layer.label}]overlay=eof_action=pass:repeatlast=0` +
+          `:enable='gte(t,${sec(layer.from)})*lt(t,${sec(layer.to)})'[${next}]`,
+      )
+      cur = next
+    })
+    chains.push(`[${cur}]setpts=PTS-STARTPTS,format=yuv420p[vout]`)
   }
 
   // --- Ton -------------------------------------------------------------------

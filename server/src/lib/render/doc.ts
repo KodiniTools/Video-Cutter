@@ -287,10 +287,23 @@ export interface RenderDoc {
 }
 
 /** Drop-Effekte am Marker (nach Muster des Beat-Drops im Visualizer). */
-export const MARKER_EFFECTS = ['flash', 'burst', 'strobe', 'vignette'] as const
+export const MARKER_EFFECTS = [
+  'flash',
+  'burst',
+  'strobe',
+  'vignette',
+  'vintage',
+  'sepia',
+  'bw',
+  'grain',
+  'scratches',
+  'dust',
+  'flicker',
+  'glitch',
+] as const
 export type MarkerEffectKind = (typeof MARKER_EFFECTS)[number]
 export const MIN_EFFECT_DURATION = 100_000
-export const MAX_EFFECT_DURATION = 5_000_000
+export const MAX_EFFECT_DURATION = 60_000_000
 export const MIN_EFFECT_INTENSITY = 0.05
 export const MIN_STROBE_RATE = 1
 export const MAX_STROBE_RATE = 20
