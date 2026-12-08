@@ -185,6 +185,63 @@ function overlaps(clips: readonly Clip[], start: Time, end: Time): boolean {
   return clips.some((c) => c.start < end && start < clipEnd(c))
 }
 
+/**
+ * Verknüpfte Partner (der Ton eines Videos bzw. das Bild eines Tons) aus dem
+ * Weg nehmen: Stößt ein Partner an seiner neuen Stelle `spans` auf einen
+ * fremden Clip seiner Spur, wechselt er auf eine andere Spur derselben Art,
+ * die dort frei ist, sonst auf eine neue. So blockiert der Ton auf einer
+ * gemeinsamen Ton-Spur nicht das Verschieben oder Dehnen eines Videos, das
+ * auf seiner eigenen Spur Platz hat. `mainIds` sind die Clips, die der Nutzer
+ * selbst bewegt; sie bleiben auf ihrer Spur. Der Partner behält hier seine
+ * Zeit, die eigentliche Bewegung macht der Aufrufer danach.
+ */
+function freePartners(
+  doc: TimelineDoc,
+  mainIds: ReadonlySet<string>,
+  spans: ReadonlyMap<string, { start: Time; end: Time }>,
+): TimelineDoc {
+  let next = doc
+  for (const [id, span] of spans) {
+    if (mainIds.has(id)) continue
+    const loc = findClip(next, id)
+    if (!loc || loc.track.locked) continue
+    const foreign = (t: Track) => (t.clips as Clip[]).filter((c) => !spans.has(c.id))
+    if (!overlaps(foreign(loc.track), span.start, span.end)) continue
+    const kind = loc.track.kind
+    if (kind === 'overlay') continue
+    const from = Math.min(span.start, loc.clip.start)
+    const to = Math.max(span.end, clipEnd(loc.clip))
+    let targetId = next.tracks.find(
+      (t) =>
+        t.id !== loc.track.id &&
+        t.kind === kind &&
+        !t.locked &&
+        !isMusicTrack(next, t) &&
+        !overlaps(t.clips, from, to),
+    )?.id
+    if (targetId === undefined) {
+      targetId = createId()
+      const added = addTrack(
+        next,
+        { id: targetId, kind, name: nextTrackName(next, kind === 'video' ? 'V' : 'A') },
+        kind === 'video' ? 0 : next.tracks.length,
+      )
+      if (!added.ok) continue
+      next = added.doc
+    }
+    const sourceIndex = next.tracks.findIndex((t) => t.id === loc.track.id)
+    const targetIndex = next.tracks.findIndex((t) => t.id === targetId)
+    const moved = [...(next.tracks[targetIndex].clips as Clip[]), loc.clip]
+    next = withClips(
+      next,
+      sourceIndex,
+      (next.tracks[sourceIndex].clips as Clip[]).filter((c) => c.id !== id),
+    )
+    next = withClips(next, targetIndex, moved)
+  }
+  return next
+}
+
 /** Hat der Clip eine begrenzte Quelle (Video/Audio)? Bilder sind beliebig lang. */
 function sourceLimit(doc: TimelineDoc, clip: Clip): Time | null {
   if (clip.kind !== 'video' && clip.kind !== 'audio') return null
@@ -710,9 +767,29 @@ export function moveClip(
   if (!trackAccepts(target.kind, loc.clip.kind)) return fail('kind-mismatch')
 
   const delta = to.start - loc.clip.start
-  const members = linkedClips(doc, loc, opts.linked ?? true)
+  let members = linkedClips(doc, loc, opts.linked ?? true)
   const movingIds = new Set(members.map((m) => m.clip.id))
   if (members.some((m) => m.track.locked)) return fail('track-locked')
+  if (members.length > 1) {
+    // Der verknüpfte Ton weicht auf eine freie Spur aus, statt zu blockieren.
+    const spans = new Map(
+      members.map((m) => [
+        m.clip.id,
+        { start: m.clip.start + delta, end: clipEnd(m.clip) + delta },
+      ]),
+    )
+    const freed = freePartners(doc, new Set([clipId]), spans)
+    if (freed !== doc) {
+      doc = freed
+      const again = findClip(doc, clipId)
+      if (!again) return fail('clip-not-found')
+      members = linkedClips(doc, again, true)
+      targetIndex =
+        to.trackId === undefined
+          ? again.trackIndex
+          : doc.tracks.findIndex((t) => t.id === to.trackId)
+    }
+  }
 
   // Erst alle bewegten Clips herausnehmen, dann an der neuen Stelle einsetzen.
   const lanes = doc.tracks.map((t) => t.clips.filter((c) => !movingIds.has(c.id)) as Clip[])
@@ -826,6 +903,9 @@ export function stretchRange(
     const span = sourceSpan(clip.duration, clip.speed)
     rMin = Math.max(rMin, Math.max(MIN_CLIP_DURATION, span / MAX_SPEED) / clip.duration)
     rMax = Math.min(rMax, span / MIN_SPEED / clip.duration)
+    // Nur die Nachbarn des gezogenen Clips begrenzen: Der verknüpfte Partner
+    // weicht beim Dehnen auf eine freie Spur aus (siehe freePartners).
+    if (clip.id !== clipId) continue
     const others = track.clips.filter((c) => !members.some((m) => m.clip.id === c.id))
     if (edge === 'end') {
       const next = others.filter((c) => c.start >= clipEnd(clip)).map((c) => c.start)
@@ -836,6 +916,9 @@ export function stretchRange(
       rMax = Math.min(rMax, (clipEnd(main) - floor) / clip.duration)
     }
   }
+  // Kein Partner darf vor 0 beginnen, wenn der Anfang nach vorn gezogen wird.
+  if (edge === 'start')
+    for (const { clip } of members) rMax = Math.min(rMax, clipEnd(clip) / clip.duration)
   if (rMin > rMax) return null
   const lo = Math.ceil(main.duration * rMin)
   const hi = Math.floor(main.duration * rMax)
@@ -881,6 +964,12 @@ export function stretchClip(
     changed.set(clip.id, next)
   }
 
+  // Der verknüpfte Ton weicht auf eine freie Spur aus, statt zu blockieren.
+  doc = freePartners(
+    doc,
+    new Set([clipId]),
+    new Map([...changed].map(([id, c]) => [id, { start: c.start, end: clipEnd(c) }])),
+  )
   let result = doc
   for (let i = 0; i < doc.tracks.length; i++) {
     const clips = (doc.tracks[i].clips as Clip[]).map((c) => changed.get(c.id) ?? c)
@@ -932,6 +1021,13 @@ export function setClipSpeed(
   }
   if (changed.size === 0) return ok(doc)
 
+  // Ohne Nachrücken: Der verknüpfte Ton weicht auf eine freie Spur aus, statt zu blockieren.
+  if (!opts.ripple)
+    doc = freePartners(
+      doc,
+      new Set([clipId]),
+      new Map([...changed].map(([id, c]) => [id, { start: c.start, end: clipEnd(c) }])),
+    )
   const lanes = doc.tracks.map((t) => (t.clips as Clip[]).map((c) => changed.get(c.id) ?? c))
   const later = (c: Clip) => !changed.has(c.id) && c.start >= oldEnd
   let shift = opts.ripple ? newEnd - oldEnd : 0
@@ -2487,8 +2583,31 @@ export function nudgeClips(
     delta = at - ('startAt' in target ? span.start : span.end)
     if (span.start + delta < 0) return fail('invalid-time')
   }
-  const moved = shiftClips(doc, span.ids, delta)
+  let moved = shiftClips(doc, span.ids, delta)
   if (moved.ok || moved.error !== 'overlap') return moved
+  // Der verknüpfte Ton weicht auf eine freie Spur aus, statt zu blockieren.
+  // Als Partner gilt der Ton eines mitbewegten Videos (die Auswahl enthält
+  // meist beide); alles andere bleibt auf seiner Spur.
+  const movingClips = span.ids.flatMap((id) => findClip(doc, id)?.clip ?? [])
+  const videoGroups = new Set(
+    movingClips.flatMap((c) => (c.kind === 'video' && c.linkGroup ? [c.linkGroup] : [])),
+  )
+  const mains = new Set(
+    movingClips
+      .filter((c) => !(c.kind === 'audio' && c.linkGroup && videoGroups.has(c.linkGroup)))
+      .map((c) => c.id),
+  )
+  const spans = new Map<string, { start: Time; end: Time }>()
+  for (const id of span.ids) {
+    const clip = findClip(doc, id)?.clip
+    if (clip) spans.set(id, { start: clip.start + delta, end: clipEnd(clip) + delta })
+  }
+  const freed = freePartners(doc, mains, spans)
+  if (freed !== doc) {
+    doc = freed
+    moved = shiftClips(doc, span.ids, delta)
+    if (moved.ok || moved.error !== 'overlap') return moved
+  }
   if (opts.trimNeighbours) {
     const trimmed = trimNeighbours(doc, span.ids, delta)
     return trimmed.ok ? shiftClips(trimmed.doc, span.ids, delta) : fail('overlap')
