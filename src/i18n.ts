@@ -1456,6 +1456,8 @@ const messages = {
           notSource:
             'Markiert ist die Musik mit dem Takt. Markieren Sie stattdessen das Element, das an die Marker soll.',
           template: 'Vorlage: {name}',
+          templateLast:
+            'Vorlage (zuletzt verwendet): {name}. Ein anderes Element markieren, um es zu wechseln.',
           from: 'Von Takt-Marker Nr.',
           to: 'Bis Takt-Marker Nr.',
           every: 'Jeden n-ten Marker (1 = jeden)',
@@ -3151,6 +3153,7 @@ const messages = {
           notSource:
             'The music with the beat is selected. Select the element that should go to the markers instead.',
           template: 'Template: {name}',
+          templateLast: 'Template (last used): {name}. Select another element to switch.',
           from: 'From beat marker no.',
           to: 'To beat marker no.',
           every: 'Every nth marker (1 = every)',

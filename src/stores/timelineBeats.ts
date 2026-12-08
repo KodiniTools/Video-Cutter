@@ -16,7 +16,7 @@ import {
   type BeatGrid,
   type BeatResult,
 } from '@/timeline/beats'
-import type { MarkerEffectKind, OpError, Time } from '@/timeline/model'
+import { findClip, type MarkerEffectKind, type OpError, type Time } from '@/timeline/model'
 import { useTimelineStore } from './timeline'
 
 /**
@@ -121,9 +121,29 @@ export const useTimelineBeatsStore = defineStore('timelineBeats', () => {
     return run(() => removeBeatMarkers(timeline.doc))
   }
 
-  /** Markierte Clips als Vorlage an die gewählten Takt-Marker setzen. */
+  /**
+   * Zuletzt verwendete Vorlage (Clip-IDs). Sie gilt weiter, wenn danach
+   * nichts markiert ist – z. B. nach Klick auf einen Marker oder ins Leere –,
+   * damit sich dasselbe Element erneut setzen lässt.
+   */
+  const lastTemplate = ref<string[]>([])
+
+  /** Vorlage: markierte Clips, sonst die zuletzt verwendeten, soweit noch vorhanden. */
+  const templateIds = computed(() => {
+    if (timeline.selection.length > 0) return timeline.selection
+    return lastTemplate.value.filter((id) => findClip(timeline.doc, id) !== null)
+  })
+  /** Die Vorlage stammt aus dem Gedächtnis, nicht aus der Markierung. */
+  const templateRemembered = computed(
+    () => timeline.selection.length === 0 && templateIds.value.length > 0,
+  )
+
+  /** Vorlage an die gewählten Takt-Marker setzen. */
   function placeElements(pick: BeatPick, shorten: boolean) {
-    return run(() => placeAtBeatMarkers(timeline.doc, timeline.selection, pick, { shorten }))
+    const ids = [...templateIds.value]
+    const r = run(() => placeAtBeatMarkers(timeline.doc, ids, pick, { shorten }))
+    if ('info' in r) lastTemplate.value = ids
+    return r
   }
 
   function removeElements() {
@@ -156,6 +176,8 @@ export const useTimelineBeatsStore = defineStore('timelineBeats', () => {
     clear,
     applyMarkers,
     removeMarkers,
+    templateIds,
+    templateRemembered,
     placeElements,
     removeElements,
     fitClips,

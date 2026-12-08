@@ -7,7 +7,13 @@ import { useTimelineStore } from '@/stores/timeline'
 import { useTimelineBeatsStore } from '@/stores/timelineBeats'
 import { BEAT_GRIDS, GRID_STEP, MAX_BEAT_OFFSET, beatSourceClip } from '@/timeline/beats'
 import { clipGraphic } from '@/timeline/graphics'
-import { MARKER_EFFECTS, type Clip, type MarkerEffectKind, type OpError } from '@/timeline/model'
+import {
+  findClip,
+  MARKER_EFFECTS,
+  type Clip,
+  type MarkerEffectKind,
+  type OpError,
+} from '@/timeline/model'
 
 /**
  * Schnitt im Takt: Takt des markierten Musik- bzw. Video-Clips erkennen, das
@@ -195,7 +201,12 @@ function clipName(c: Clip): string {
   return 'asset' in c && c.asset ? assetName(c.asset) || c.kind : c.kind
 }
 
-const template = computed(() => store.selectedClips)
+const template = computed(() =>
+  beats.templateIds.flatMap((id) => {
+    const loc = findClip(store.doc, id)
+    return loc ? [loc.clip] : []
+  }),
+)
 /** Die Musik mit dem Takt selbst taugt nicht als Vorlage. */
 const templateIsSource = computed(() => {
   const src = beats.sourceClip
@@ -396,7 +407,14 @@ function removeElements(): void {
         {{ t('timeline.beats.elements.notSource') }}
       </p>
       <p v-else class="name" :title="templateText" data-testid="beat-el-template">
-        {{ t('timeline.beats.elements.template', { name: templateText }) }}
+        {{
+          t(
+            beats.templateRemembered
+              ? 'timeline.beats.elements.templateLast'
+              : 'timeline.beats.elements.template',
+            { name: templateText },
+          )
+        }}
       </p>
       <label class="field">
         <span>{{ t('timeline.beats.elements.from') }}</span>
