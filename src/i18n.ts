@@ -1438,6 +1438,28 @@ const messages = {
           other: 'Die Timeline ließ diese Änderung nicht zu.',
         },
         clear: 'Raster ausblenden',
+        elements: {
+          title: 'Elemente an Takt-Markern',
+          pick: 'Legen Sie ein Element an (Text, Form, Sprechblase, Emoji, Bild, Ton …), gestalten Sie es und markieren Sie es. Es dient als Vorlage und kommt als Kopie an die gewählten Takt-Marker.',
+          notSource:
+            'Markiert ist die Musik mit dem Takt. Markieren Sie stattdessen das Element, das an die Marker soll.',
+          template: 'Vorlage: {name}',
+          from: 'Von Takt-Marker Nr.',
+          to: 'Bis Takt-Marker Nr.',
+          every: 'Jeden n-ten Marker (1 = jeden)',
+          shorten: 'Bis zum nächsten gewählten Marker kürzen',
+          apply: 'Markiertes an {n} Takt-Marker setzen',
+          placed: 'An {n} Takt-Marker gesetzt.',
+          skipped: '{n} übersprungen (dort liegt die Vorlage selbst oder kein Platz).',
+          shortened: 'Längere Elemente wurden bis zum nächsten Marker gekürzt.',
+          none: 'Nichts gesetzt: An den gewählten Markern liegt schon die Vorlage oder der Abstand ist zu kurz.',
+          remove: 'Elemente an Takt-Markern löschen ({n})',
+          removed: '{n} Elemente gelöscht.',
+          tooManyTracks:
+            'Dafür wären zu viele neue Spuren nötig. Schalten Sie „Kürzen“ ein oder wählen Sie weniger Marker.',
+          single:
+            'Für einen einzelnen Marker: Fähnchen im Lineal anklicken und „+ Am Marker …“ wählen. Gesetzte Elemente wandern mit ihrem Marker.',
+        },
       },
       nudge: {
         title: 'Zeitlich verschieben',
@@ -3099,6 +3121,28 @@ const messages = {
           other: 'The timeline did not allow this change.',
         },
         clear: 'Hide grid',
+        elements: {
+          title: 'Elements at beat markers',
+          pick: 'Create an element (text, shape, speech bubble, emoji, image, sound …), style it and select it. It serves as the template and is copied to the chosen beat markers.',
+          notSource:
+            'The music with the beat is selected. Select the element that should go to the markers instead.',
+          template: 'Template: {name}',
+          from: 'From beat marker no.',
+          to: 'To beat marker no.',
+          every: 'Every nth marker (1 = every)',
+          shorten: 'Shorten up to the next chosen marker',
+          apply: 'Put selection at {n} beat markers',
+          placed: 'Placed at {n} beat markers.',
+          skipped: '{n} skipped (the template itself sits there or there is no room).',
+          shortened: 'Longer elements were shortened up to the next marker.',
+          none: 'Nothing placed: the template already sits at the chosen markers or the gap is too short.',
+          remove: 'Delete elements at beat markers ({n})',
+          removed: '{n} elements deleted.',
+          tooManyTracks:
+            'That would need too many new tracks. Turn on “Shorten” or choose fewer markers.',
+          single:
+            'For a single marker: click its flag in the ruler and choose “+ At marker …”. Placed elements move with their marker.',
+        },
       },
       nudge: {
         title: 'Move in time',
