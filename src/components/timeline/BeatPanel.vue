@@ -6,7 +6,8 @@ import { BEATS_UNSUPPORTED } from '@/lib/beatsApi'
 import { useTimelineStore } from '@/stores/timeline'
 import { useTimelineBeatsStore } from '@/stores/timelineBeats'
 import { BEAT_GRIDS, GRID_STEP, MAX_BEAT_OFFSET, beatSourceClip } from '@/timeline/beats'
-import { MARKER_EFFECTS, type MarkerEffectKind, type OpError } from '@/timeline/model'
+import { clipGraphic } from '@/timeline/graphics'
+import { MARKER_EFFECTS, type Clip, type MarkerEffectKind, type OpError } from '@/timeline/model'
 
 /**
  * Schnitt im Takt: Takt des markierten Musik- bzw. Video-Clips erkennen, das
@@ -27,7 +28,7 @@ const candidate = computed(() => {
 })
 
 const active = computed(() => beats.analysis !== null || beats.loading || beats.error !== '')
-const visible = computed(() => candidate.value !== null || active.value)
+const visible = computed(() => candidate.value !== null || active.value || beats.beatMarkers > 0)
 
 const assetName = (assetId: string) => store.doc.assets[assetId]?.name ?? ''
 const sourceName = computed(() => {
@@ -140,6 +141,104 @@ function split(): void {
 }
 
 const canApply = computed(() => beats.times.length > 0)
+
+// --- Elemente an Takt-Markern ----------------------------------------------------
+
+/** Von/Bis (Marker-Nr. ab 1), jeder n-te, Kürzen bis zum nächsten gewählten Marker. */
+const elFrom = ref(1)
+const elTo = ref(1)
+const elEvery = ref(1)
+const elShorten = ref(true)
+const elNote = ref('')
+const elNoteWarn = ref(false)
+const maxEvery = computed(() => Math.max(1, Math.min(16, beats.beatMarkers)))
+
+watch(
+  () => beats.beatMarkers,
+  (n, before) => {
+    // „Bis“ stand auf dem letzten Marker (oder war ungültig): auf den neuen letzten.
+    if (before === undefined || elTo.value >= (before ?? 0) || elTo.value > n) elTo.value = n
+    elFrom.value = Math.min(Math.max(1, elFrom.value), Math.max(1, n))
+    elEvery.value = Math.min(elEvery.value, Math.max(1, Math.min(16, n)))
+  },
+  { immediate: true },
+)
+
+/** Anzahl der gewählten Takt-Marker. */
+const elCount = computed(() => {
+  if (beats.beatMarkers === 0 || elTo.value < elFrom.value) return 0
+  return Math.floor((elTo.value - elFrom.value) / Math.max(1, elEvery.value)) + 1
+})
+
+function spin(target: typeof elFrom, max: number) {
+  return (e: Event) => {
+    const v = Math.round(Number((e.target as HTMLInputElement).value))
+    if (Number.isFinite(v)) target.value = Math.max(1, Math.min(max, v))
+  }
+}
+const onFrom = (e: Event) => spin(elFrom, beats.beatMarkers)(e)
+const onTo = (e: Event) => spin(elTo, beats.beatMarkers)(e)
+const onEvery = (e: Event) => spin(elEvery, maxEvery.value)(e)
+
+/** Kurzname eines markierten Clips (Vorlage). */
+function clipName(c: Clip): string {
+  if (c.kind === 'text') {
+    const text = typeof c.data.text === 'string' ? c.data.text.split('\n')[0].trim() : ''
+    return text || t('timeline.marker.elements.text')
+  }
+  if (c.kind === 'graphic') {
+    const g = clipGraphic(c.data)
+    if (g.kind === 'emoji') return g.emoji || t('graphics.kinds.emoji')
+    if (g.kind === 'image') return store.doc.assets[g.image]?.name ?? t('graphics.kinds.image')
+    return g.kind === 'symbol' ? t(`graphics.symbols.${g.symbol}`) : t(`graphics.kinds.${g.kind}`)
+  }
+  return 'asset' in c && c.asset ? assetName(c.asset) || c.kind : c.kind
+}
+
+const template = computed(() => store.selectedClips)
+/** Die Musik mit dem Takt selbst taugt nicht als Vorlage. */
+const templateIsSource = computed(() => {
+  const src = beats.sourceClip
+  if (!src) return false
+  return template.value.some(
+    (c) => c.id === src.id || (src.linkGroup !== undefined && c.linkGroup === src.linkGroup),
+  )
+})
+const templateText = computed(() => template.value.map(clipName).join(', '))
+const canPlace = computed(
+  () => template.value.length > 0 && !templateIsSource.value && elCount.value > 0,
+)
+
+function elShow(text: string, warn = false): void {
+  elNote.value = text
+  elNoteWarn.value = warn
+}
+
+function elReason(error: OpError): string {
+  if (error === 'too-many') return t('timeline.beats.elements.tooManyTracks')
+  return reason(error)
+}
+
+function placeElements(): void {
+  if (!canPlace.value) return
+  const r = beats.placeElements(
+    { from: elFrom.value, to: elTo.value, every: elEvery.value },
+    elShorten.value,
+  )
+  if ('error' in r) return elShow(elReason(r.error), true)
+  const { placed, skipped, shortened } = r.info
+  if (placed === 0) return elShow(t('timeline.beats.elements.none'), true)
+  let text = t('timeline.beats.elements.placed', { n: placed })
+  if (skipped > 0) text += ` ${t('timeline.beats.elements.skipped', { n: skipped })}`
+  if (shortened > 0) text += ` ${t('timeline.beats.elements.shortened')}`
+  elShow(text)
+}
+
+function removeElements(): void {
+  const r = beats.removeElements()
+  if ('error' in r) return elShow(elReason(r.error), true)
+  elShow(t('timeline.beats.elements.removed', { n: r.info.removed }))
+}
 </script>
 
 <template>
@@ -287,6 +386,87 @@ const canApply = computed(() => beats.times.length > 0)
         {{ t('timeline.beats.clear') }}
       </button>
     </template>
+
+    <fieldset v-if="beats.beatMarkers > 0" class="group" data-testid="beat-elements">
+      <legend>{{ t('timeline.beats.elements.title') }}</legend>
+      <p v-if="template.length === 0" class="hint" data-testid="beat-el-pick">
+        {{ t('timeline.beats.elements.pick') }}
+      </p>
+      <p v-else-if="templateIsSource" class="hint warn" data-testid="beat-el-source">
+        {{ t('timeline.beats.elements.notSource') }}
+      </p>
+      <p v-else class="name" :title="templateText" data-testid="beat-el-template">
+        {{ t('timeline.beats.elements.template', { name: templateText }) }}
+      </p>
+      <label class="field">
+        <span>{{ t('timeline.beats.elements.from') }}</span>
+        <RangeSpinner
+          :min="1"
+          :max="beats.beatMarkers"
+          step="1"
+          :value="elFrom"
+          :reset="1"
+          data-testid="beat-el-from"
+          @input="onFrom"
+        />
+      </label>
+      <label class="field">
+        <span>{{ t('timeline.beats.elements.to') }}</span>
+        <RangeSpinner
+          :min="1"
+          :max="beats.beatMarkers"
+          step="1"
+          :value="elTo"
+          :reset="beats.beatMarkers"
+          data-testid="beat-el-to"
+          @input="onTo"
+        />
+      </label>
+      <label class="field">
+        <span>{{ t('timeline.beats.elements.every') }}</span>
+        <RangeSpinner
+          :min="1"
+          :max="maxEvery"
+          step="1"
+          :value="elEvery"
+          :reset="1"
+          data-testid="beat-el-every"
+          @input="onEvery"
+        />
+      </label>
+      <label class="check">
+        <input v-model="elShorten" type="checkbox" data-testid="beat-el-shorten" />
+        <span>{{ t('timeline.beats.elements.shorten') }}</span>
+      </label>
+      <button
+        type="button"
+        class="btn primary"
+        data-testid="beat-el-apply"
+        :disabled="!canPlace"
+        @click="placeElements"
+      >
+        {{ t('timeline.beats.elements.apply', { n: elCount }) }}
+      </button>
+      <button
+        v-if="beats.beatElements > 0"
+        type="button"
+        class="btn"
+        data-testid="beat-el-remove"
+        @click="removeElements"
+      >
+        {{ t('timeline.beats.elements.remove', { n: beats.beatElements }) }}
+      </button>
+      <p
+        v-if="elNote"
+        class="hint"
+        :class="{ warn: elNoteWarn }"
+        role="status"
+        data-testid="beat-el-note"
+      >
+        {{ elNote }}
+      </p>
+      <small class="hint">{{ t('timeline.beats.elements.single') }}</small>
+    </fieldset>
   </section>
 </template>
 

@@ -4,8 +4,12 @@ import { fetchBeats, type BeatAnalysis } from '@/lib/beatsApi'
 import {
   addBeatMarkers,
   beatGridTimes,
+  beatElementIds,
   beatMarkerCount,
   beatSourceClip,
+  placeAtBeatMarkers,
+  removeBeatElements,
+  type BeatPick,
   fitClipsToBeats,
   removeBeatMarkers,
   splitClipsAtBeats,
@@ -60,6 +64,8 @@ export const useTimelineBeatsStore = defineStore('timelineBeats', () => {
   watch(visibleTimes, (t) => timeline.setSnapGuides(t), { immediate: true })
 
   const beatMarkers = computed(() => beatMarkerCount(timeline.doc))
+  /** Anzahl der an Takt-Marker gebundenen Clips. */
+  const beatElements = computed(() => beatElementIds(timeline.doc).length)
 
   /** Takt des Clips erkennen lassen (beim Server, ein Abruf je Medium). */
   async function detect(id: string): Promise<boolean> {
@@ -115,6 +121,15 @@ export const useTimelineBeatsStore = defineStore('timelineBeats', () => {
     return run(() => removeBeatMarkers(timeline.doc))
   }
 
+  /** Markierte Clips als Vorlage an die gewählten Takt-Marker setzen. */
+  function placeElements(pick: BeatPick, shorten: boolean) {
+    return run(() => placeAtBeatMarkers(timeline.doc, timeline.selection, pick, { shorten }))
+  }
+
+  function removeElements() {
+    return run(() => removeBeatElements(timeline.doc))
+  }
+
   function fitClips(trackId: string) {
     return run(() => fitClipsToBeats(timeline.doc, trackId, times.value))
   }
@@ -136,10 +151,13 @@ export const useTimelineBeatsStore = defineStore('timelineBeats', () => {
     times,
     visibleTimes,
     beatMarkers,
+    beatElements,
     detect,
     clear,
     applyMarkers,
     removeMarkers,
+    placeElements,
+    removeElements,
     fitClips,
     splitClips,
   }

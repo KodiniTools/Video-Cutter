@@ -9,8 +9,13 @@
  */
 import type { BeatAnalysis } from '@/lib/beatsApi'
 import {
+  addTrack,
   addMarker,
   clipEnd,
+  collectCopies,
+  insertClip,
+  nextTrackName,
+  createId,
   findClip,
   isTime,
   MAX_MARKERS,
@@ -21,7 +26,9 @@ import {
   splitClip,
   validateDoc,
   type Clip,
+  type Marker,
   type MarkerEffectKind,
+  type TrackKind,
   type OpError,
   type Time,
   type TimelineDoc,
@@ -287,4 +294,176 @@ export function beatSourceClip(doc: TimelineDoc, clipId: string | null): Clip | 
   const c = loc.clip
   if (c.kind !== 'audio' && c.kind !== 'video') return null
   return doc.assets[c.asset]?.hasAudio ? c : null
+}
+
+// --- Elemente an Takt-Markern -------------------------------------------------
+
+/** Takt-Marker in zeitlicher Reihenfolge (Nr. 1 = erster). */
+export function beatMarkers(doc: TimelineDoc): Marker[] {
+  return doc.markers.filter((m) => m.beat).sort((a, b) => a.at - b.at)
+}
+
+/** Welche Takt-Marker: Nr. `from` bis `to` (ab 1, einschließlich), davon jeder `every`-te. */
+export interface BeatPick {
+  from: number
+  to: number
+  every: number
+}
+
+/** Die gewählten Takt-Marker (leer, wenn die Auswahl nichts trifft). */
+export function pickBeatMarkers(doc: TimelineDoc, pick: BeatPick): Marker[] {
+  const all = beatMarkers(doc)
+  const from = Math.max(1, Math.trunc(pick.from))
+  const to = Math.min(all.length, Math.trunc(pick.to))
+  const every = Math.max(1, Math.trunc(pick.every))
+  const out: Marker[] = []
+  for (let n = from; n <= to; n += every) out.push(all[n - 1])
+  return out
+}
+
+/** Höchstens so viele neue Spuren je Vorlagen-Spur legt das Setzen an. */
+export const MAX_BEAT_ELEMENT_TRACKS = 8
+
+/**
+ * Kopien der Vorlage (markierte Clips samt verknüpften, alle Einstellungen) an
+ * die gewählten Takt-Marker setzen: Der Block beginnt jeweils genau am Marker
+ * und ist an ihn gebunden (wandert mit, steht in „Elemente am Marker“).
+ *
+ * - `shorten`: Ist der Block länger als der Abstand zum nächsten gewählten
+ *   Marker, werden die Kopien dort gekürzt (zu kurze fallen weg) – so folgt
+ *   ein Element dem anderen auf derselben Spur.
+ * - Jede Kopie kommt auf die Spur ihrer Vorlage, wenn dort Platz ist, sonst auf
+ *   eine neue Spur gleicher Art (Bild/Ebene darüber, Ton darunter). Nichts
+ *   Vorhandenes wird überschrieben oder verschoben.
+ * - Am Marker, an dem die Vorlage selbst beginnt, kommt keine Kopie dazu.
+ */
+export function placeAtBeatMarkers(
+  doc: TimelineDoc,
+  templateIds: readonly string[],
+  pick: BeatPick,
+  opts: { shorten?: boolean; ids?: () => string } = {},
+): BeatResult<{ placed: number; skipped: number; shortened: number }> {
+  const ids = opts.ids ?? createId
+  const copies = collectCopies(doc, templateIds)
+  if (typeof copies === 'string') return { ok: false, error: copies }
+  if (copies.length === 0) return { ok: false, error: 'clip-not-found' }
+  const targets = pickBeatMarkers(doc, pick)
+  const blockStart = Math.min(...copies.map((c) => c.clip.start))
+
+  // Kopien je Vorlagen-Spur sammeln (mit Ziel-Marker).
+  const bySource = new Map<string, { kind: TrackKind; clips: Clip[] }>()
+  let placed = 0
+  let skipped = 0
+  let shortened = 0
+  targets.forEach((marker, i) => {
+    if (marker.at === blockStart) {
+      skipped++
+      return
+    }
+    const limit = opts.shorten && i + 1 < targets.length ? targets[i + 1].at - marker.at : Infinity
+    const groups = new Map<string, string>()
+    let any = false
+    for (const c of copies) {
+      const rel = c.clip.start - blockStart
+      const room = limit - rel
+      if (room < MIN_CLIP_DURATION) continue
+      const duration = Math.min(c.clip.duration, room)
+      if (duration < c.clip.duration) shortened++
+      const copy = {
+        ...c.clip,
+        id: ids(),
+        start: marker.at + rel,
+        duration,
+        marker: marker.id,
+      } as Clip
+      if (c.clip.linkGroup) {
+        const group = groups.get(c.clip.linkGroup) ?? ids()
+        groups.set(c.clip.linkGroup, group)
+        copy.linkGroup = group
+      }
+      const entry = bySource.get(c.trackId) ?? { kind: c.trackKind, clips: [] }
+      entry.clips.push(copy)
+      bySource.set(c.trackId, entry)
+      any = true
+    }
+    if (any) placed++
+    else skipped++
+  })
+  if (placed === 0) return { ok: true, doc, info: { placed, skipped, shortened } }
+
+  const prefix: Record<TrackKind, string> = { video: 'V', audio: 'A', overlay: 'E' }
+  let next = doc
+  for (const [sourceId, { kind, clips }] of bySource) {
+    // Spuren, auf die Kopien dieser Vorlagen-Spur dürfen: erst die eigene, dann neue.
+    const lanes: string[] = []
+    const source = next.tracks.find((t) => t.id === sourceId)
+    if (source && source.kind === kind && !source.locked) lanes.push(source.id)
+    let created = 0
+    for (const clip of clips.sort((a, b) => a.start - b.start)) {
+      let target: string | null = null
+      for (const id of lanes) {
+        const lane = next.tracks.find((t) => t.id === id)
+        const free = (lane?.clips as Clip[] | undefined)?.every(
+          (c) => !(c.start < clipEnd(clip) && clip.start < clipEnd(c)),
+        )
+        if (free) {
+          target = id
+          break
+        }
+      }
+      if (target === null) {
+        if (created >= MAX_BEAT_ELEMENT_TRACKS) return { ok: false, error: 'too-many' }
+        target = ids()
+        const sourceIndex = next.tracks.findIndex((t) => t.id === sourceId)
+        const index =
+          sourceIndex >= 0
+            ? kind === 'audio'
+              ? sourceIndex + 1 + created
+              : sourceIndex
+            : kind === 'audio'
+              ? next.tracks.length
+              : 0
+        const added = addTrack(
+          next,
+          { id: target, kind, name: nextTrackName(next, prefix[kind]) },
+          index,
+        )
+        if (!added.ok) return added
+        next = added.doc
+        lanes.push(target)
+        created++
+      }
+      const r = insertClip(next, target, clip)
+      if (!r.ok) return r
+      next = r.doc
+    }
+  }
+  return { ok: true, doc: next, info: { placed, skipped, shortened } }
+}
+
+/** IDs der Clips, die an Takt-Marker gebunden sind. */
+export function beatElementIds(doc: TimelineDoc): string[] {
+  const beat = new Set(doc.markers.filter((m) => m.beat).map((m) => m.id))
+  return doc.tracks.flatMap((t) =>
+    (t.clips as Clip[])
+      .filter((c) => c.marker !== undefined && beat.has(c.marker))
+      .map((c) => c.id),
+  )
+}
+
+/**
+ * Alle an Takt-Marker gebundenen Clips löschen (ohne Nachrücken). Spuren, die
+ * dadurch leer werden, verschwinden mit. Die Marker bleiben.
+ */
+export function removeBeatElements(doc: TimelineDoc): BeatResult<{ removed: number }> {
+  const remove = new Set(beatElementIds(doc))
+  if (remove.size === 0) return { ok: true, doc, info: { removed: 0 } }
+  if (doc.tracks.some((t) => t.locked && (t.clips as Clip[]).some((c) => remove.has(c.id))))
+    return { ok: false, error: 'track-locked' }
+  const tracks = doc.tracks.flatMap((t) => {
+    const clips = (t.clips as Clip[]).filter((c) => !remove.has(c.id))
+    if (clips.length === t.clips.length) return [t]
+    return clips.length === 0 ? [] : [{ ...t, clips } as typeof t]
+  })
+  return { ok: true, doc: { ...doc, tracks }, info: { removed: remove.size } }
 }
