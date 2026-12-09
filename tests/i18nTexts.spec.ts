@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { i18n } from '@/i18n'
+import { de as deTexts } from '@/locales/de'
+import { en as enTexts } from '@/locales/en'
 
 type Tree = { [key: string]: Tree | string }
 
@@ -31,6 +33,14 @@ describe('Texte der Oberfläche', () => {
       .filter(([, text]) => informal.test(text) || imperative.test(text))
       .map(([key]) => key)
     expect(hits).toEqual([])
+  })
+
+  it('haben in beiden Sprachdateien dieselben Schlüssel', () => {
+    const keys = (list: [string, string][]) => list.map(([key]) => key).sort()
+    const deKeys = keys(flatten(deTexts))
+    const enKeys = keys(flatten(enTexts))
+    expect(deKeys.filter((key) => !enKeys.includes(key))).toEqual([])
+    expect(enKeys.filter((key) => !deKeys.includes(key))).toEqual([])
   })
 
   it('schreiben „Normalize“ einheitlich', () => {
