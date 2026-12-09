@@ -185,7 +185,7 @@ und `nginx -t && systemctl reload nginx`.
 Texte, Titel/Meta und Farben sind ohne Code-Änderung über den
 [Kodini Designer](https://github.com/KodiniTools/Kodini-Designer) editierbar.
 Grundlage ist die Content-Schicht `src/content/site.json` (leerer Wert =
-eingebauter Standard aus `src/i18n.ts` bzw. den Design-Tokens):
+eingebauter Standard aus `src/locales/` bzw. den Design-Tokens):
 
 | Bereich                 | Felder                                                                                                                                                                     | Wirkung                                                                                                                                                                                           |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
