@@ -268,7 +268,22 @@ describe('Timeline-Ansicht', () => {
     await target().trigger('click')
     expect(store.activeOverlayTarget).toBeNull()
     expect(target().attributes('aria-pressed')).toBe('false')
-    expect(wrapper.findAll('.track')[1].find('[data-action=target]').exists()).toBe(false)
+    // Jede Spur kann aktiv werden: Klick auf den Spurkopf (nicht auf Knöpfe) oder die leere Fläche.
+    const v2 = () => wrapper.findAll('.track')[1]
+    expect(v2().find('[data-action=target]').exists()).toBe(true)
+    await v2().get('.track-name').trigger('pointerdown')
+    expect(store.activeTarget).toBe(store.doc.tracks[1].id)
+    expect(v2().attributes('data-target')).toBe('true')
+    expect(store.activeOverlayTarget).toBeNull()
+    // Knöpfe im Spurkopf behalten ihre Wirkung und wechseln die aktive Spur nicht.
+    await wrapper.findAll('.track')[3].get('[data-action=lock]').trigger('pointerdown')
+    expect(store.activeTarget).toBe(store.doc.tracks[1].id)
+    await wrapper.findAll('.track')[3].get('.lane').trigger('pointerdown')
+    expect(store.activeTarget).toBe(store.doc.tracks[3].id)
+    await v2().get('[data-action=target]').trigger('click')
+    expect(store.activeTarget).toBe(store.doc.tracks[1].id)
+    await v2().get('[data-action=target]').trigger('click')
+    expect(store.activeTarget).toBeNull()
     store.undo()
     await nextTick()
     expect(names()).toEqual(['V2', 'V1', 'A1', 'A2'])

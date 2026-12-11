@@ -196,6 +196,22 @@ const dragging = ref(false)
  */
 const stretchMode = ref(false)
 
+/**
+ * Klick auf den Spurkopf (auch auf den Namen) macht die Spur aktiv; die kleinen
+ * Knöpfe und Felder darin behalten ihre eigene Wirkung.
+ */
+function activateFromHead(event: PointerEvent, trackId: string): void {
+  const el = event.target as Element | null
+  if (el?.closest('button.mini, input, select, textarea, label')) return
+  store.setTarget(trackId)
+}
+
+/** Klick auf die leere Fläche einer Spur hebt die Auswahl auf und macht die Spur aktiv. */
+function onLaneDown(trackId: string): void {
+  store.select([])
+  store.setTarget(trackId)
+}
+
 function onGrab(id: string, mode: ClipGrab, event: PointerEvent): void {
   root.value?.focus({ preventScroll: true })
   const toggle = event.ctrlKey || event.metaKey || event.shiftKey
@@ -517,18 +533,20 @@ function onKeydown(event: KeyboardEvent): void {
           :data-track="track.id"
           :data-locked="track.locked"
           :data-off="track.kind === 'audio' ? track.muted : track.hidden"
-          :data-target="store.activeOverlayTarget === track.id"
+          :data-target="store.activeTarget === track.id"
           :style="{ height: `${TRACK_HEIGHT[track.kind]}px` }"
         >
-          <div class="head" :style="{ width: `${HEADER_WIDTH}px` }">
+          <div
+            class="head"
+            :style="{ width: `${HEADER_WIDTH}px` }"
+            @pointerdown="(e) => activateFromHead(e, track.id)"
+          >
             <TrackHeader
               :track="track"
               :can-move-up="index > 0"
               :can-move-down="index < store.doc.tracks.length - 1"
-              :is-target="store.activeOverlayTarget === track.id"
-              @target="
-                store.setOverlayTarget(store.activeOverlayTarget === track.id ? null : track.id)
-              "
+              :is-target="store.activeTarget === track.id"
+              @target="store.setTarget(store.activeTarget === track.id ? null : track.id)"
               @update="(patch) => run(() => store.updateTrack(track.id, patch))"
               @move="(delta) => run(() => store.moveTrack(track.id, index + delta))"
               @remove="askRemoveTrack(track.id)"
@@ -537,7 +555,7 @@ function onKeydown(event: KeyboardEvent): void {
           <div
             class="lane"
             :style="{ width: `${contentWidth}px` }"
-            @pointerdown.self="store.select([])"
+            @pointerdown.self="onLaneDown(track.id)"
           >
             <TimelineClip
               v-for="clip in track.clips"
@@ -645,9 +663,20 @@ function onKeydown(event: KeyboardEvent): void {
 .track[data-off='true'] .lane {
   opacity: 0.45;
 }
-/* Ziel-Ebene für neue Texte, Formen und Bilder. */
+/* Aktive Spur: neue Clips der passenden Art landen hier. */
 .track[data-target='true'] .head {
   box-shadow: inset 3px 0 0 var(--ds-accent);
+  /* Tönung als Bild über der deckenden Grundfarbe: der Kopf bleibt undurchsichtig. */
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--ds-accent) 14%, transparent),
+    color-mix(in srgb, var(--ds-accent) 14%, transparent)
+  );
+}
+.track[data-target='true'] .lane {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--ds-accent) 6%, transparent),
+    color-mix(in srgb, var(--ds-accent) 6%, transparent)
+  );
 }
 /* Bleibt oben stehen, wenn viele Spuren in der Höhe scrollen. */
 .ruler-row {
