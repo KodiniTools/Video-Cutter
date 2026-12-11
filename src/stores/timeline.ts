@@ -129,8 +129,10 @@ export const useTimelineStore = defineStore('timeline', () => {
   /** Clip, dessen Bildausschnitt gerade in der Vorschau gewählt wird (`null` = keiner). */
   const cropEditing = ref<string | null>(null)
   /**
-   * Ebenen-Spur, auf die neue Texte, Formen/Emojis und Bilder kommen (`null` =
-   * automatisch die oberste freie). Nur Bedienzustand, wird nicht gespeichert.
+   * Aktive Spur (angeklickt oder 🎯): Neue Clips passender Art kommen dorthin,
+   * Texte/Formen/Bilder auf eine Ebenen-Spur, Videos auf eine Video-Spur,
+   * Tondateien auf eine Ton-Spur (`null` = automatisch die oberste freie).
+   * Nur Bedienzustand, wird nicht gespeichert.
    */
   const overlayTarget = ref<string | null>(null)
   /** Grund, warum der letzte Befehl abgelehnt wurde (`null` = angenommen). */
@@ -340,11 +342,18 @@ export const useTimelineStore = defineStore('timeline', () => {
         kind === 'audio' ? d.tracks.length : 0,
       ),
     )
-    if (done && kind === 'overlay') overlayTarget.value = id
+    // Eine neue Spur wird gleich aktiv: Das Nächste, was passt, kommt dorthin.
+    if (done) overlayTarget.value = id
     return done
   }
 
-  /** Ziel-Ebene für neue Elemente setzen (`null` = automatisch). Nur Ebenen-Spuren. */
+  /** Aktive Spur setzen (`null` = automatisch), gleich welcher Art. */
+  function setTarget(trackId: string | null): void {
+    if (trackId === null || doc.value.tracks.some((t) => t.id === trackId))
+      overlayTarget.value = trackId
+  }
+
+  /** Ziel-Ebene setzen (`null` = automatisch); andere Spurarten werden übergangen. */
   function setOverlayTarget(trackId: string | null): void {
     if (trackId === null) {
       overlayTarget.value = null
@@ -354,9 +363,16 @@ export const useTimelineStore = defineStore('timeline', () => {
     if (track?.kind === 'overlay') overlayTarget.value = trackId
   }
 
-  /** Gültige Ziel-Ebene (existiert noch, ist eine Ebenen-Spur) oder `null`. */
-  const activeOverlayTarget = computed(() => {
+  /** Gültige aktive Spur (existiert noch) oder `null`. */
+  const activeTarget = computed(() => {
     const id = overlayTarget.value
+    if (id === null) return null
+    return doc.value.tracks.some((t) => t.id === id) ? id : null
+  })
+
+  /** Aktive Spur, wenn sie eine Ebenen-Spur ist (Ziel für Texte, Formen, Bilder), sonst `null`. */
+  const activeOverlayTarget = computed(() => {
+    const id = activeTarget.value
     if (id === null) return null
     return doc.value.tracks.some((t) => t.id === id && t.kind === 'overlay') ? id : null
   })
@@ -494,7 +510,8 @@ export const useTimelineStore = defineStore('timeline', () => {
    */
   function insertAudioAt(assetId: string, at: Time): boolean {
     const before = new Set(doc.value.tracks.flatMap((t) => t.clips.map((c) => c.id)))
-    if (!apply((d) => insertAudioAtOp(d, assetId, at))) return false
+    const prefer = activeTarget.value
+    if (!apply((d) => insertAudioAtOp(d, assetId, at, { prefer }))) return false
     selection.value = doc.value.tracks
       .flatMap((t) => t.clips.map((c) => c.id))
       .filter((id) => !before.has(id))
@@ -510,7 +527,8 @@ export const useTimelineStore = defineStore('timeline', () => {
   function insertMediaAtPlayhead(assetId: string): boolean {
     const at = playhead.value
     const before = new Set(doc.value.tracks.flatMap((t) => t.clips.map((c) => c.id)))
-    if (!apply((d) => insertMediaAtOp(d, assetId, at))) return false
+    const prefer = activeTarget.value
+    if (!apply((d) => insertMediaAtOp(d, assetId, at, { prefer }))) return false
     const added = doc.value.tracks.flatMap((t): Clip[] => t.clips).filter((c) => !before.has(c.id))
     selection.value = added.map((c) => c.id)
     // Auf das erste Bild ab dem Ende (nicht davor), sonst überlappte das
@@ -796,7 +814,8 @@ export const useTimelineStore = defineStore('timeline', () => {
     if (clipboard.value.length === 0) return false
     const copies = clipboard.value
     const at = playhead.value
-    return placeAndSelect((d, copied) => pasteClipsOp(d, copies, at, { copied }))
+    const prefer = activeTarget.value
+    return placeAndSelect((d, copied) => pasteClipsOp(d, copies, at, { copied, prefer }))
   }
 
   function removeSelection(opts: { ripple?: boolean } = {}): boolean {
@@ -1021,6 +1040,8 @@ export const useTimelineStore = defineStore('timeline', () => {
     overlayTarget,
     activeOverlayTarget,
     setOverlayTarget,
+    activeTarget,
+    setTarget,
     insertClip,
     moveClip,
     trimClip,

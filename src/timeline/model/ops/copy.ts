@@ -11,8 +11,28 @@ import {
   type TrackKind,
 } from '../types'
 import { insertClip } from './clips'
-import { clipEnd, createId, fail, findClip, linkedClips, ok, overlaps } from './core'
+import {
+  clipEnd,
+  createId,
+  fail,
+  findClip,
+  linkedClips,
+  ok,
+  overlaps,
+  preferredTrack,
+} from './core'
 import { addTrack, nextTrackName } from './tracks'
+
+export interface CopyOptions {
+  ids?: () => string
+  /** Meldet je Vorlage die ID der Kopie. */
+  copied?: (from: string, to: string) => void
+  /**
+   * Gewünschte („aktive“) Spur: Die erste Gruppe von Kopien gleicher Art kommt
+   * dorthin, wenn sie dort frei ist und die Spur nicht gesperrt ist.
+   */
+  prefer?: string | null
+}
 
 /** Ein kopierter Clip und die Spur, auf der er lag. */
 export interface ClipCopy {
@@ -63,7 +83,7 @@ export function placeCopies(
   doc: TimelineDoc,
   copies: readonly ClipCopy[],
   offset: Time,
-  opts: { ids?: () => string; copied?: (from: string, to: string) => void } = {},
+  opts: CopyOptions = {},
 ): OpResult {
   if (copies.length === 0) return fail('clip-not-found')
   if (!Number.isFinite(offset) || Math.round(offset) !== offset) return fail('invalid-time')
@@ -77,6 +97,7 @@ export function placeCopies(
     bySource.set(c.trackId, list)
   }
   let next = doc
+  let preferUsed = false
   for (const [sourceId, list] of bySource) {
     const moved = list.map(({ clip }) => {
       const copy = { ...clip, id: ids(), start: clip.start + offset } as Clip
@@ -94,7 +115,15 @@ export function placeCopies(
     const sourceIndex = next.tracks.findIndex((t) => t.id === sourceId)
     const source = sourceIndex >= 0 ? next.tracks[sourceIndex] : undefined
     let targetId: string
-    if (
+    const chosen = preferUsed
+      ? null
+      : moved.every((c) => preferredTrack(next, opts.prefer, kind, c.start, clipEnd(c)) !== null)
+        ? (opts.prefer ?? null)
+        : null
+    if (chosen) {
+      preferUsed = true
+      targetId = chosen
+    } else if (
       source &&
       source.kind === kind &&
       !source.locked &&
@@ -135,7 +164,7 @@ export function placeCopies(
 export function duplicateClips(
   doc: TimelineDoc,
   clipIds: readonly string[],
-  opts: { ids?: () => string; copied?: (from: string, to: string) => void } = {},
+  opts: CopyOptions = {},
 ): OpResult {
   const copies = collectCopies(doc, clipIds)
   if (typeof copies === 'string') return fail(copies)
@@ -152,7 +181,7 @@ export function pasteClips(
   doc: TimelineDoc,
   copies: readonly ClipCopy[],
   at: Time,
-  opts: { ids?: () => string; copied?: (from: string, to: string) => void } = {},
+  opts: CopyOptions = {},
 ): OpResult {
   if (!isTime(at)) return fail('invalid-time')
   if (copies.length === 0) return fail('clip-not-found')

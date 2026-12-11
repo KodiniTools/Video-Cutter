@@ -13,7 +13,7 @@ import {
   type Track,
 } from '../types'
 import { insertClip, removeClip, splitClip } from './clips'
-import { clipEnd, createId, fail, findClip, ok, overlaps, withClips } from './core'
+import { clipEnd, createId, fail, findClip, ok, overlaps, preferredTrack, withClips } from './core'
 import { addTrack, isMusicTrack, nextTrackName } from './tracks'
 
 /**
@@ -198,7 +198,7 @@ export function insertAudioAt(
   doc: TimelineDoc,
   assetId: string,
   at: Time,
-  opts: { ids?: () => string } = {},
+  opts: { ids?: () => string; prefer?: string | null } = {},
 ): OpResult {
   const asset = doc.assets[assetId]
   if (!asset) return fail('asset-not-found')
@@ -208,14 +208,17 @@ export function insertAudioAt(
   const ids = opts.ids ?? createId
   const end = at + asset.duration
   let next = doc
-  let trackId = doc.tracks.find(
-    (t) =>
-      t.kind === 'audio' &&
-      !t.locked &&
-      t.duck === undefined &&
-      (t.clips.length === 0 || isMusicTrack(doc, t)) &&
-      !overlaps(t.clips, at, end),
-  )?.id
+  // Gewählte („aktive“) Ton-Spur zuerst, wenn sie an der Stelle frei ist.
+  let trackId =
+    preferredTrack(doc, opts.prefer, 'audio', at, end) ??
+    doc.tracks.find(
+      (t) =>
+        t.kind === 'audio' &&
+        !t.locked &&
+        t.duck === undefined &&
+        (t.clips.length === 0 || isMusicTrack(doc, t)) &&
+        !overlaps(t.clips, at, end),
+    )?.id
   if (trackId === undefined) {
     trackId = ids()
     const added = addTrack(
@@ -326,12 +329,14 @@ function adoptFormat(doc: TimelineDoc, asset: AssetRef): TimelineDoc {
  *   frei ist.
  * Ist keine passende Spur frei, entsteht eine neue (Bild oben, Ton unten).
  * Vorhandene Clips werden also nie überschrieben oder verschoben.
+ * `prefer`: gewünschte („aktive“) Spur; passt ihre Art (Video-Spur für das
+ * Bild, Ton-Spur für eine Tondatei) und ist sie frei, kommt der Clip dorthin.
  */
 export function insertMediaAt(
   doc: TimelineDoc,
   assetId: string,
   at: Time,
-  opts: { ids?: () => string } = {},
+  opts: { ids?: () => string; prefer?: string | null } = {},
 ): OpResult {
   const asset = doc.assets[assetId]
   if (!asset) return fail('asset-not-found')
@@ -344,6 +349,12 @@ export function insertMediaAt(
 
   /** Oberste passende, an der Stelle freie Spur; sonst eine neue. `null` = Anlegen abgelehnt. */
   const useTrack = (kind: 'video' | 'audio', music: boolean, prefix: string): string | null => {
+    // Der Ton eines Videos folgt nicht der gewählten Spur: Die ist fürs Bild.
+    const chosen =
+      kind === 'video' || asset.kind === 'audio'
+        ? preferredTrack(next, opts.prefer, kind, at, end)
+        : null
+    if (chosen) return chosen
     const free = next.tracks.find(
       (t) =>
         t.kind === kind &&

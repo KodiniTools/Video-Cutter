@@ -181,6 +181,24 @@ export function overlaps(clips: readonly Clip[], start: Time, end: Time): boolea
   return clips.some((c) => c.start < end && start < clipEnd(c))
 }
 
+/**
+ * Die gewünschte Spur (z. B. die angeklickte „aktive“ Spur), wenn sie diese
+ * Art hat, nicht gesperrt und im Bereich `start`–`end` frei ist; sonst `null`.
+ */
+export function preferredTrack(
+  doc: TimelineDoc,
+  trackId: string | null | undefined,
+  kind: TrackKind,
+  start: Time,
+  end: Time,
+): string | null {
+  if (!trackId) return null
+  const track = doc.tracks.find((t) => t.id === trackId)
+  return track && track.kind === kind && !track.locked && !overlaps(track.clips, start, end)
+    ? track.id
+    : null
+}
+
 /** Hat der Clip eine begrenzte Quelle (Video/Audio)? Bilder sind beliebig lang. */
 export function sourceLimit(doc: TimelineDoc, clip: Clip): Time | null {
   if (clip.kind !== 'video' && clip.kind !== 'audio') return null

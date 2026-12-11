@@ -175,7 +175,6 @@ function cancelRename(): void {
         🚫
       </button>
       <button
-        v-if="track.kind === 'overlay'"
         type="button"
         class="mini"
         data-action="target"

@@ -1299,9 +1299,10 @@ export const de = {
       hide: 'Ausblenden',
       show: 'Wieder einblenden',
       hideNamed: '{name} ausblenden',
-      target: 'Neue Texte, Formen und Bilder auf diese Ebene legen',
-      untarget: 'Ziel-Ebene aufheben (neue Elemente kommen wieder auf die oberste freie Ebene)',
-      targetNamed: '{name} als Ziel für neue Elemente',
+      target:
+        'Spur aktiv machen: Neues der passenden Art (Video, Ton oder Text/Form/Bild) landet hier',
+      untarget: 'Aktive Spur aufheben (Neues kommt wieder auf die erste freie Spur)',
+      targetNamed: '{name} als aktive Spur für neue Clips',
       remove: 'Spur samt Inhalt löschen',
       removeNamed: '{name} löschen',
       removeTitle: 'Spur „{name}“ löschen?',
