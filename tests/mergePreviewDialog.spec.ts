@@ -6,6 +6,7 @@ import MergePreviewDialog, { type MergePreviewClip } from '@/components/MergePre
 function mountDialog(props: {
   src: string | null
   mergeDisabled?: boolean
+  kind?: 'merge' | 'cut'
   clips?: MergePreviewClip[]
 }) {
   return mount(MergePreviewDialog, { props, global: { plugins: [i18n] } })
@@ -55,6 +56,20 @@ describe('MergePreviewDialog', () => {
     expect(rows[1].text()).toContain('00:06.000 – 00:14.720')
     expect(rows[1].text()).toContain('00:08.720')
     expect(rows[1].find('.clip-tag').text()).toBe('gekürzt')
+  })
+
+  it('Schnitt-Vorschau: eigene Texte und Knopf „Jetzt schneiden“', async () => {
+    i18n.global.locale.value = 'de'
+    const w = mountDialog({ src: 'blob:x', kind: 'cut' })
+    expect(w.find('.title').text()).toBe('Vorschau des geschnittenen Videos')
+    expect(w.find('.actions .primary').text()).toBe('Jetzt schneiden')
+    expect(w.find('.hint').text()).toContain('Ausschnitt korrigieren')
+    await w.find('.actions .primary').trigger('click')
+    expect(w.emitted('merge')).toHaveLength(1)
+    // Standard bleibt das Zusammenfügen.
+    expect(mountDialog({ src: 'blob:x' }).find('.actions .primary').text()).toBe(
+      'Jetzt zusammenfügen',
+    )
   })
 
   it('ohne Clips keine Liste', () => {

@@ -284,6 +284,8 @@ export const de = {
     mergePreview: 'Vorschau',
     mergePreviewHint:
       'Zeigt vor dem Zusammenfügen eine schnelle, kleinere Vorschau des Ergebnisses (mit Übergängen, Musik und Format). Es wird nichts gespeichert.',
+    cutPreviewHint:
+      'Zeigt vor dem Schneiden eine schnelle, kleinere Vorschau des Ergebnisses (Ausschnitte, Übergänge, Bildausschnitt, Format). Es wird nichts gespeichert.',
     download: 'Herunterladen',
     downloadMutedHint: 'Das Video ist stumm geschaltet: Der Server erstellt eine Fassung ohne Ton.',
     downloadMutedReady:
@@ -294,11 +296,16 @@ export const de = {
     redo: 'Wiederherstellen',
     removeVideo: 'Video löschen',
   },
+  cutPreview: {
+    title: 'Vorschau des geschnittenen Videos',
+    hint: 'Schnelle Vorschau in reduzierter Qualität. Passt etwas nicht: schließen, Ausschnitt korrigieren und erneut ansehen. Schneiden erstellt das Video mit denselben Einstellungen in voller Qualität.',
+    confirm: 'Jetzt schneiden',
+  },
   mergePreview: {
     title: 'Vorschau des zusammengefügten Videos',
     hint: 'Schnelle Vorschau in reduzierter Qualität. Zusammenfügen erstellt das Video mit denselben Einstellungen in voller Qualität.',
     close: 'Schließen',
-    merge: 'Jetzt zusammenfügen',
+    confirm: 'Jetzt zusammenfügen',
     clips: 'Lage im Gesamtvideo (Von – Bis · Länge):',
     trimmed: 'gekürzt',
     hold: '+ {sec} Standbild',

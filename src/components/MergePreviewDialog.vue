@@ -22,7 +22,7 @@ export interface MergePreviewClip {
  * Vorschaudatei in einem modalen Dialog ab. „Jetzt zusammenfügen" startet
  * das echte Zusammenfügen mit denselben Einstellungen.
  */
-import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { formatTimeMs } from '@/lib/timeFormat'
 
@@ -31,6 +31,8 @@ const props = defineProps<{
   src: string | null
   /** Zusammenfügen gerade nicht möglich (z. B. Liste geändert, Vorgang läuft). */
   mergeDisabled?: boolean
+  /** `cut` = Vorschau des Schnitts eines einzelnen Videos (andere Texte, Knopf „Jetzt schneiden"). */
+  kind?: 'merge' | 'cut'
   /** Clips in Reihenfolge mit dem Bereich, den diese Vorschau verwendet. */
   clips?: MergePreviewClip[]
 }>()
@@ -41,6 +43,8 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+/** Textschlüssel je Art der Vorschau. */
+const key = computed(() => (props.kind === 'cut' ? 'cutPreview' : 'mergePreview'))
 const dialogEl = ref<HTMLDialogElement | null>(null)
 const videoEl = ref<HTMLVideoElement | null>(null)
 
@@ -80,13 +84,13 @@ function onBackdrop(e: MouseEvent): void {
   <dialog
     ref="dialogEl"
     class="merge-preview"
-    :aria-label="t('mergePreview.title')"
+    :aria-label="t(`${key}.title`)"
     @cancel="onCancel"
     @click="onBackdrop"
   >
     <div v-if="src" class="box">
       <header class="head">
-        <h2 class="title">{{ t('mergePreview.title') }}</h2>
+        <h2 class="title">{{ t(`${key}.title`) }}</h2>
         <button
           class="btn tiny ghost"
           type="button"
@@ -117,13 +121,13 @@ function onBackdrop(e: MouseEvent): void {
           </li>
         </ol>
       </div>
-      <p class="hint">{{ t('mergePreview.hint') }}</p>
+      <p class="hint">{{ t(`${key}.hint`) }}</p>
       <div class="actions">
         <button class="btn" type="button" @click="emit('close')">
           {{ t('mergePreview.close') }}
         </button>
         <button class="btn primary" type="button" :disabled="mergeDisabled" @click="emit('merge')">
-          {{ t('mergePreview.merge') }}
+          {{ t(`${key}.confirm`) }}
         </button>
       </div>
     </div>
