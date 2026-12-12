@@ -105,6 +105,7 @@ export const SERVER_FEATURES = [
   'projects',
   'stillClip',
   'mergePreview',
+  'cutPreview',
   'mergeHold',
   'clipSpeed',
   'videoSpeed',
@@ -204,8 +205,8 @@ function parseMediaIdList(raw: unknown, max: number): string[] {
  * `outputFormat` die Übernahme von Seitenverhältnis/Füllmodus, `music` die
  * Hintergrundmusik, `seamTransitions` die Übergänge je Nahtstelle,
  * `audioFade` das Ein-/Ausblenden des Tons (bei Videos ohne Ton wirkungslos),
- * `preview` eine kleine, schnell kodierte Vorschau (nur beim Zusammenfügen,
- * Ergebnis per /download abholen, nie in der Bibliothek).
+ * `preview` eine kleine, schnell kodierte Vorschau (Zusammenfügen oder
+ * einzelner Schnitt, Ergebnis per /download abholen, nie in der Bibliothek).
  */
 cutRouter.post(
   '/cut',
@@ -273,7 +274,9 @@ cutRouter.post(
       const musicParams = musicFile ? parseMusicParams(req.body ?? {}) : null
       // Übergänge je Nahtstelle gelten nur beim Zusammenfügen mit angehängten Videos.
       const seamInput = appendSrcs.length > 0 ? parseSeamTransitions(req.body ?? {}) : undefined
-      const useMerge = appendSrcs.length > 0 || output.aspect !== 'auto' || musicFile !== undefined
+      // Vorschau eines einzelnen Schnitts läuft ebenfalls hier durch (klein + schnell kodiert).
+      const useMerge =
+        appendSrcs.length > 0 || output.aspect !== 'auto' || musicFile !== undefined || preview
       const audioFade = parseAudioFade(req.body ?? {})
       // Standbild am Ende des Hauptvideos (nur beim Zusammenfügen mit angehängten Videos).
       const mainHold = appendSrcs.length > 0 ? parseMainHold(req.body ?? {}) : 0
@@ -284,9 +287,6 @@ cutRouter.post(
       const videoSpeed = parseVideoSpeed(req.body ?? {})
       // Originalton des Hauptvideos stumm (Clip „Stumm" in der Liste).
       const mute = parseMute(req.body ?? {})
-      if (preview && !useMerge) {
-        throw new ValidationError('Die Vorschau gibt es nur beim Zusammenfügen.')
-      }
 
       if (!jobManager.hasCapacity()) {
         await removeFiles(allPaths)

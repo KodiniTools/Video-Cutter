@@ -685,32 +685,45 @@ function resultFile(blob: Blob, name: string): File {
   return new File([blob], name, { type: blob.type || 'video/mp4' })
 }
 
+/**
+ * Auftrag fürs Schneiden des markierten Videos. Wird von „Vorschau" und
+ * „Schneiden" gleich verwendet, damit die Vorschau zeigt, was danach entsteht.
+ */
+function buildCutRequest(): MediaCutRequest | null {
+  const item = selected.value
+  if (!item?.mediaId) return null
+  // Stumm: Originalton fällt weg (Musik bleibt, falls gewählt).
+  const mute = item.muted && item.hasAudio
+  return {
+    mediaId: item.mediaId,
+    segments: effectiveSegments.value.map((s) => ({
+      start: s.start,
+      duration: Math.max(0, s.end - s.start),
+    })),
+    mode: mode.value,
+    operation: operation.value,
+    total: duration.value,
+    transition: { preset: animation.value, duration: animDuration.value },
+    crop: crop.value ?? undefined,
+    output: { aspect: outputAspect.value, fill: outputFill.value },
+    music: music.value ?? undefined,
+    audioFade: fadeForCut.value,
+    mute: mute || undefined,
+  }
+}
+
 /** „Schneiden": nur das markierte Video; das Ergebnis ersetzt es in der Liste. */
 async function onExport(): Promise<void> {
   const item = selected.value
-  if (!item?.mediaId || !canCut.value || busy.value) return
+  const req = buildCutRequest()
+  if (!item || !req || !canCut.value || busy.value) return
+  closeMergePreview()
   store.setError('')
   activeJob.value = 'cut'
-  // Stumm: Originalton fällt weg (Musik bleibt, falls gewählt).
   const mute = item.muted && item.hasAudio
   const withMusic = music.value !== null
   try {
-    const { media, blob } = await cutMedia({
-      mediaId: item.mediaId,
-      segments: effectiveSegments.value.map((s) => ({
-        start: s.start,
-        duration: Math.max(0, s.end - s.start),
-      })),
-      mode: mode.value,
-      operation: operation.value,
-      total: duration.value,
-      transition: { preset: animation.value, duration: animDuration.value },
-      crop: crop.value ?? undefined,
-      output: { aspect: outputAspect.value, fill: outputFill.value },
-      music: music.value ?? undefined,
-      audioFade: fadeForCut.value,
-      mute: mute || undefined,
-    })
+    const { media, blob } = await cutMedia(req)
     // Name vom Server: „…_cut.<ext>" (Container passend zum Modus).
     // Alte Fassung behalten: Schneiden lässt sich rückgängig machen.
     library.replaceWithResult(item.id, media, resultFile(blob, media.name), { keepOld: true })
@@ -845,6 +858,8 @@ async function onMerge(): Promise<void> {
 
 /** Objekt-URL der zuletzt erzeugten Vorschau (Dialog offen, solange gesetzt). */
 const mergePreviewUrl = ref<string | null>(null)
+/** Was die offene Vorschau zeigt: Zusammenfügen oder Schnitt eines einzelnen Videos. */
+const previewKind = ref<'merge' | 'cut'>('merge')
 /** Clips der zuletzt erzeugten Vorschau mit dem jeweils verwendeten Bereich (Von/Bis). */
 const mergePreviewClips = ref<MergePreviewClip[]>([])
 
@@ -858,7 +873,11 @@ function closeMergePreview(): void {
  * schnell kodiert. Nichts landet in der Liste; Musik bleibt gewählt.
  */
 async function onMergePreview(): Promise<void> {
-  if (!canMerge.value || busy.value) return
+  if (busy.value) return
+  if (!canMerge.value) {
+    await onCutPreview()
+    return
+  }
   const req = buildMergeRequest()
   if (!req) return
   // Stand der Liste zum Zeitpunkt des Auftrags (genau das zeigt die Vorschau).
@@ -877,7 +896,33 @@ async function onMergePreview(): Promise<void> {
   activeJob.value = 'preview'
   try {
     const blob = await previewMerge(req)
+    previewKind.value = 'merge'
     mergePreviewClips.value = clips
+    mergePreviewUrl.value = URL.createObjectURL(blob)
+  } catch (e) {
+    showJobError(e)
+  } finally {
+    activeJob.value = null
+  }
+}
+
+/**
+ * Vorschau des Schnitts eines einzelnen Videos (Ausschnitte, Übergänge,
+ * Bildausschnitt, Format, Musik): klein und schnell kodiert, nichts wird
+ * gespeichert. So lässt sich der Ausschnitt vor dem Schneiden prüfen und korrigieren.
+ */
+async function onCutPreview(): Promise<void> {
+  if (!canCut.value || busy.value) return
+  const req = buildCutRequest()
+  if (!req) return
+  closeMergePreview()
+  store.setError('')
+  activeJob.value = 'preview'
+  try {
+    // Vorschau rechnet immer bildgenau neu (auch bei „Schnell").
+    const blob = await previewMerge({ ...req, mode: 'reencode' })
+    previewKind.value = 'cut'
+    mergePreviewClips.value = []
     mergePreviewUrl.value = URL.createObjectURL(blob)
   } catch (e) {
     showJobError(e)
@@ -1359,8 +1404,8 @@ async function downloadResult(): Promise<void> {
               <button
                 class="btn primary merge-preview"
                 type="button"
-                :disabled="!canMerge || busy"
-                :title="t('actions.mergePreviewHint')"
+                :disabled="!(canMerge || canCut) || busy"
+                :title="t(canMerge ? 'actions.mergePreviewHint' : 'actions.cutPreviewHint')"
                 @click="onMergePreview"
               >
                 <template v-if="activeJob === 'preview'"
@@ -2051,9 +2096,10 @@ async function downloadResult(): Promise<void> {
     <MergePreviewDialog
       :src="mergePreviewUrl"
       :clips="mergePreviewClips"
-      :merge-disabled="!canMerge || busy"
+      :kind="previewKind"
+      :merge-disabled="(previewKind === 'cut' ? !canCut : !canMerge) || busy"
       @close="closeMergePreview"
-      @merge="onMerge"
+      @merge="previewKind === 'cut' ? onExport() : onMerge()"
     />
   </section>
 </template>

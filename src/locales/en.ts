@@ -282,6 +282,8 @@ export const en = {
     mergePreview: 'Preview',
     mergePreviewHint:
       'Shows a quick, smaller preview of the result before joining (with transitions, music and format). Nothing is saved.',
+    cutPreviewHint:
+      'Shows a quick, smaller preview of the result before cutting (segments, transitions, crop, format). Nothing is saved.',
     download: 'Download',
     downloadMutedHint: 'The video is muted: the server creates a version without sound.',
     downloadMutedReady: 'The muted version is ready. Please tap “Download” once more.',
@@ -291,11 +293,16 @@ export const en = {
     redo: 'Redo',
     removeVideo: 'Delete video',
   },
+  cutPreview: {
+    title: 'Preview of the cut video',
+    hint: 'Quick preview in reduced quality. If something is off: close, adjust the selection and preview again. Cutting creates the video in full quality with the same settings.',
+    confirm: 'Cut now',
+  },
   mergePreview: {
     title: 'Preview of the joined video',
     hint: 'Quick preview in reduced quality. Joining creates the video in full quality with the same settings.',
     close: 'Close',
-    merge: 'Join now',
+    confirm: 'Join now',
     clips: 'Position in the joined video (from – to · length):',
     trimmed: 'trimmed',
     hold: '+ {sec} still frame',

@@ -1142,4 +1142,22 @@ describe('Vorschau des Zusammenfügens', () => {
     const f = (a: string[]) => a[a.indexOf('-filter_complex') + 1]
     expect(f(fast)).toBe(f(normal))
   })
+
+  it('Vorschau eines einzelnen Schnitts: ohne angehängte Videos, mehrere Ausschnitte', () => {
+    const cut = buildMergeArgs({
+      ...base,
+      inputPath: '/tmp/in.mp4',
+      keep: [
+        { start: 2, duration: 3 },
+        { start: 10, duration: 4 },
+      ],
+      appends: [],
+      preview: true,
+    })
+    expect(cut.slice(cut.indexOf('-c:v'), -1)).toEqual(PREVIEW_CODECS)
+    // Nur das eine Video als Eingabe, beide Ausschnitte im Filtergraphen.
+    expect(cut.filter((a) => a === '-i')).toHaveLength(2)
+    expect(cut).not.toContain('/tmp/b.mp4')
+    expect(cut[cut.indexOf('-filter_complex') + 1]).toContain('concat=n=2')
+  })
 })
