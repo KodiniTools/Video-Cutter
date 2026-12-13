@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RangeSpinner from './timeline/RangeSpinner.vue'
 import { storeToRefs } from 'pinia'
@@ -76,11 +76,17 @@ import AudioFadePanel from './AudioFadePanel.vue'
 import SpeedPanel from './SpeedPanel.vue'
 import ProjectPanel from './ProjectPanel.vue'
 import MergePreviewDialog, { type MergePreviewClip } from './MergePreviewDialog.vue'
+import SendToEditorDialog from '@/components/SendToEditorDialog.vue'
 import { useAudioFadeStore } from '@/stores/audioFade'
 import { useAiStore } from '@/stores/ai'
 import { useSiteNavOffset } from '@/composables/useSiteNavOffset'
 import { useSelectionPreview } from '@/composables/useSelectionPreview'
 import { useListRangePlayback, type ListRange } from '@/composables/useListRangePlayback'
+
+const emit = defineEmits<{
+  /** Ein Video wurde an den neuen Editor gesendet: dorthin wechseln. */
+  openTimeline: []
+}>()
 
 const { t, locale } = useI18n()
 const store = useVideoEditorStore()
@@ -1134,6 +1140,20 @@ const canDownload = computed(
     (!downloadNeedsServer.value || (selected.value.status === 'ready' && !!selected.value.mediaId)),
 )
 
+/** Video, das gerade an den neuen Editor gesendet wird (Dialog offen, solange gesetzt). */
+const sendFile = shallowRef<File | null>(null)
+/** „An neuen Editor senden": Ziel-Projekt wählen, dann wechselt die Ansicht dorthin. */
+function onSendToEditor(): void {
+  const item = selected.value
+  if (!item || item.status !== 'ready' || busy.value) return
+  videoEl.value?.pause()
+  sendFile.value = item.file
+}
+function onSentToEditor(): void {
+  sendFile.value = null
+  emit('openTimeline')
+}
+
 /** Lädt das markierte Video herunter (z. B. das Schnitt-Ergebnis); stumm = ohne Ton. */
 async function downloadResult(): Promise<void> {
   const item = selected.value
@@ -1437,6 +1457,16 @@ async function downloadResult(): Promise<void> {
                   >{{ statusLabel }} {{ progress }}%</template
                 >
                 <template v-else>{{ t('actions.download') }}</template>
+              </button>
+              <button
+                class="btn"
+                type="button"
+                data-testid="send-to-editor"
+                :disabled="selected?.status !== 'ready' || busy"
+                :title="t('sendToEditor.buttonHint')"
+                @click="onSendToEditor"
+              >
+                {{ t('sendToEditor.button') }}
               </button>
             </div>
           </div>
@@ -2101,6 +2131,7 @@ async function downloadResult(): Promise<void> {
       @close="closeMergePreview"
       @merge="previewKind === 'cut' ? onExport() : onMerge()"
     />
+    <SendToEditorDialog :file="sendFile" @close="sendFile = null" @sent="onSentToEditor" />
   </section>
 </template>
 
