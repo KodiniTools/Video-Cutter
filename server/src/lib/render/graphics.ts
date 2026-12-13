@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { existsSync } from 'node:fs'
 import { mkdir, readFile, readdir, rename, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { config } from '../../config'
@@ -81,7 +82,8 @@ export class GraphicStore {
     if (size.width > MAX_GRAPHIC_DIM || size.height > MAX_GRAPHIC_DIM)
       throw new ValidationError('Die Grafik ist zu groß.', 413)
     const id = createHash('sha256').update(png).digest('hex').slice(0, 32)
-    const known = this.items.get(id)
+    // Datei von außen gelöscht (z. B. Aufräumdienst für /var/tmp): neu ablegen.
+    const known = existsSync(this.path(id)) ? this.items.get(id) : undefined
     if (known) {
       known.lastUsed = Date.now()
     } else {
@@ -94,10 +96,16 @@ export class GraphicStore {
     return { id, path: this.path(id), ...size }
   }
 
-  /** Abgelegtes Bild (zählt als Benutzung) oder `undefined`. */
+  /** Abgelegtes Bild (zählt als Benutzung) oder `undefined`, auch wenn die Datei fehlt. */
   get(id: string): StoredGraphic | undefined {
     const item = isGraphicId(id) ? this.items.get(id) : undefined
     if (!item) return undefined
+    // Der Ordner kann von außen geleert werden (z. B. Aufräumdienst für /var/tmp).
+    // Dann gilt das Bild als fehlend, und der Editor lädt es erneut hoch.
+    if (!existsSync(this.path(id))) {
+      this.items.delete(id)
+      return undefined
+    }
     item.lastUsed = Date.now()
     return { id, path: this.path(id), width: item.width, height: item.height }
   }
