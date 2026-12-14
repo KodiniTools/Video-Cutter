@@ -50,6 +50,12 @@ und referenziert die Variablen direkt – Rollen und Regeln sind dieselben:
 App-eigener Token ohne Gegenstück: `--vc-playhead` (Abspielkopf der Timeline, Standard
 `--ds-link`, im Designer über `theme.playhead` änderbar).
 
+**Hellgold-Buttons:** `gold-buttons.css` (Tokens `--btn-gold-*`, Klasse `.kt-btn-gold`, Werte wie
+Kodinitools-Home #568) färbt alle gefüllten Aktions-Buttons: dunkel Schrift `#2a1a04`, hell weiße
+Schrift mit 1-px-Kontur `#2a1a04` und Rahmen `#7a5218`. Aktive Umschalt-Buttons nutzen flach
+`--btn-gold-2` mit `--btn-gold-ink`. Abzeichen, Regler und Fortschritt bleiben `--ds-accent`.
+Test: `tests/goldButtons.spec.ts`.
+
 Regeln wie im Collage Maker: Gold ist Vollfläche nur für die Primäraktion, Fokus und aktive
 Zustände (nie Textfarbe). Ein Rahmen (1 px), drei Radien, Schatten nur für Overlays. Hover ändert
 Farbe, nie Größe. Destruktive Aktionen sind textbasiert (`--ds-danger`) auf einer flachen Fläche.
