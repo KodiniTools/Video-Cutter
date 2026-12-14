@@ -794,6 +794,7 @@ export const de = {
       'Der Server nimmt noch keine Bilder an. Bitte später erneut versuchen. Über „+ Bild“ lassen sich Bilder weiter nur im Browser einfügen.',
     imageLoadFailed: 'Das Bild konnte nicht geladen werden.',
     audioUnsupported: 'Der Server nimmt noch keine Tondateien an. Bitte später erneut versuchen.',
+    inTimeline: 'In der Timeline verwendet',
     inUse: 'Diese Datei wird in der Timeline verwendet. Bitte zuerst die Clips löschen.',
     rejected: 'Weder Video, Ton noch Bild (JPEG, PNG, WebP), übersprungen: {names}',
     generatedUnsaved:

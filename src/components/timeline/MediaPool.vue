@@ -10,7 +10,7 @@ import { API_BASE } from '@/lib/apiBase'
 import { DERIVED_MEDIA_GONE, proxyUrl, stripTileStyle } from '@/lib/derivedApi'
 import { MEDIA_AUDIO_UNSUPPORTED, MEDIA_IMAGE_UNSUPPORTED, UPLOAD_ABORTED } from '@/lib/mediaApi'
 import { IMAGE_ACCEPT } from '@/lib/imageAssets'
-import { secondsToTime } from '@/timeline/model'
+import { secondsToTime, usedAssetIds } from '@/timeline/model'
 import { DEFAULT_GRAPHIC_DURATION, newImageData } from '@/timeline/graphics'
 import { formatClockDuration } from '@/lib/timeFormat'
 import {
@@ -94,6 +94,10 @@ function thumbStyle(item: PoolItem): Record<string, string> {
     ...(tile ?? {}),
   }
 }
+
+/** Medien, die ein Clip der Timeline verwendet: Ihr Eintrag ist grün hinterlegt. */
+const usedIds = computed(() => usedAssetIds(timeline.doc))
+const inTimeline = (item: PoolItem) => !!item.media && usedIds.value.has(item.media.id)
 
 const isAudio = (item: PoolItem) => item.media?.kind === 'audio'
 const isImage = (item: PoolItem) => item.media?.kind === 'image'
@@ -334,8 +338,11 @@ const rejectedText = computed(() =>
         v-for="item in pool.items"
         :key="item.key"
         class="item"
+        :class="{ used: inTimeline(item) }"
         :data-state="item.state"
         :data-kind="item.media?.kind"
+        :data-in-timeline="inTimeline(item) || undefined"
+        :title="inTimeline(item) ? t('mediaPool.inTimeline') : undefined"
       >
         <button
           v-if="canPlay(item)"
@@ -579,6 +586,11 @@ const rejectedText = computed(() =>
   border: 1px solid var(--ds-border);
   border-radius: var(--ds-radius-md);
   background: var(--ds-surface-0);
+}
+/* Verwendet in der Timeline: leicht transparentes Grün (wie Ton-Clips, #2e9e5b). */
+.item.used {
+  border-color: color-mix(in srgb, #2e9e5b 55%, var(--ds-border));
+  background: color-mix(in srgb, #2e9e5b 16%, var(--ds-surface-0));
 }
 .thumb {
   flex: none;
