@@ -23,6 +23,21 @@ export function assetInUse(doc: TimelineDoc, assetId: string): boolean {
   )
 }
 
+/**
+ * Alle Medien, die gerade ein Clip verwendet (gleiche Regel wie `assetInUse`).
+ * Für die Markierung „in der Timeline“ in der Medienliste.
+ */
+export function usedAssetIds(doc: TimelineDoc): Set<string> {
+  const ids = new Set<string>()
+  for (const t of doc.tracks)
+    for (const c of t.clips) {
+      if ('asset' in c && c.asset) ids.add(c.asset)
+      if (c.kind === 'graphic' && c.data.kind === 'image' && typeof c.data.image === 'string')
+        ids.add(c.data.image)
+    }
+  return ids
+}
+
 /** Medium abmelden; abgelehnt, solange ein Clip es verwendet. */
 export function removeAsset(doc: TimelineDoc, assetId: string): OpResult {
   if (!doc.assets[assetId]) return fail('asset-not-found')

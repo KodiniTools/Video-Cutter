@@ -784,6 +784,7 @@ export const en = {
       'The server does not accept images yet. Please try again later. “+ Image” still inserts images in the browser only.',
     imageLoadFailed: 'The image could not be loaded.',
     audioUnsupported: 'The server does not accept audio files yet. Please try again later.',
+    inTimeline: 'Used in the timeline',
     inUse: 'This file is used in the timeline. Please delete its clips first.',
     rejected: 'Neither video, audio nor image (JPEG, PNG, WebP), skipped: {names}',
     generatedUnsaved:
