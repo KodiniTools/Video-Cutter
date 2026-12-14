@@ -794,6 +794,7 @@ export const de = {
       'Der Server nimmt noch keine Bilder an. Bitte später erneut versuchen. Über „+ Bild“ lassen sich Bilder weiter nur im Browser einfügen.',
     imageLoadFailed: 'Das Bild konnte nicht geladen werden.',
     audioUnsupported: 'Der Server nimmt noch keine Tondateien an. Bitte später erneut versuchen.',
+    inTimeline: 'In der Timeline verwendet',
     inUse: 'Diese Datei wird in der Timeline verwendet. Bitte zuerst die Clips löschen.',
     rejected: 'Weder Video, Ton noch Bild (JPEG, PNG, WebP), übersprungen: {names}',
     generatedUnsaved:
@@ -1704,6 +1705,26 @@ export const de = {
       files: 'Bilder werden übertragen ({i}/{n}) …',
       opening: 'Projekt wird geöffnet …',
     },
+  },
+  sendToEditor: {
+    button: 'An neuen Editor senden',
+    buttonHint:
+      'Legt das markierte Video (z. B. das Schnitt-Ergebnis) in die Medienliste eines Projekts im neuen Editor.',
+    title: 'Video an den neuen Editor senden',
+    what: '„{name}“ kommt in die Medienliste des gewählten Projekts.',
+    choose: 'Ziel-Projekt',
+    currentNamed: 'Geöffnetes Projekt: {name}',
+    currentNew: 'Aktuelles Projekt im neuen Editor (noch nicht gespeichert)',
+    currentHint: 'Was im neuen Editor gerade offen ist, bleibt, wie es ist.',
+    savedHint: 'Gespeichertes Projekt, wird im neuen Editor geöffnet.',
+    loading: 'Gespeicherte Projekte werden geladen …',
+    none: 'Keine weiteren gespeicherten Projekte.',
+    discards:
+      'Im neuen Editor gibt es ungespeicherte Änderungen. Sie gehen verloren, wenn ein anderes Projekt geöffnet wird.',
+    hint: 'Der neue Editor bekommt eine eigene Kopie. Danach das Projekt dort speichern (oder automatisches Speichern nutzen), damit das Video im Projekt bleibt.',
+    cancel: 'Abbrechen',
+    confirm: 'Senden und neuen Editor öffnen',
+    sending: 'Wird gesendet …',
   },
   timelineEditor: {
     title: 'Video-Editor',

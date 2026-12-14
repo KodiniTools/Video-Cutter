@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
+import { ref, shallowRef, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RangeSpinner from './timeline/RangeSpinner.vue'
 import { storeToRefs } from 'pinia'
@@ -76,11 +76,17 @@ import AudioFadePanel from './AudioFadePanel.vue'
 import SpeedPanel from './SpeedPanel.vue'
 import ProjectPanel from './ProjectPanel.vue'
 import MergePreviewDialog, { type MergePreviewClip } from './MergePreviewDialog.vue'
+import SendToEditorDialog from '@/components/SendToEditorDialog.vue'
 import { useAudioFadeStore } from '@/stores/audioFade'
 import { useAiStore } from '@/stores/ai'
 import { useSiteNavOffset } from '@/composables/useSiteNavOffset'
 import { useSelectionPreview } from '@/composables/useSelectionPreview'
 import { useListRangePlayback, type ListRange } from '@/composables/useListRangePlayback'
+
+const emit = defineEmits<{
+  /** Ein Video wurde an den neuen Editor gesendet: dorthin wechseln. */
+  openTimeline: []
+}>()
 
 const { t, locale } = useI18n()
 const store = useVideoEditorStore()
@@ -1134,6 +1140,20 @@ const canDownload = computed(
     (!downloadNeedsServer.value || (selected.value.status === 'ready' && !!selected.value.mediaId)),
 )
 
+/** Video, das gerade an den neuen Editor gesendet wird (Dialog offen, solange gesetzt). */
+const sendFile = shallowRef<File | null>(null)
+/** „An neuen Editor senden": Ziel-Projekt wählen, dann wechselt die Ansicht dorthin. */
+function onSendToEditor(): void {
+  const item = selected.value
+  if (!item || item.status !== 'ready' || busy.value) return
+  videoEl.value?.pause()
+  sendFile.value = item.file
+}
+function onSentToEditor(): void {
+  sendFile.value = null
+  emit('openTimeline')
+}
+
 /** Lädt das markierte Video herunter (z. B. das Schnitt-Ergebnis); stumm = ohne Ton. */
 async function downloadResult(): Promise<void> {
   const item = selected.value
@@ -1392,7 +1412,7 @@ async function downloadResult(): Promise<void> {
 
             <div class="action-buttons">
               <button
-                class="btn primary export"
+                class="btn primary export kt-btn-gold"
                 type="button"
                 :disabled="!canCut || busy"
                 :title="t('actions.cutHint')"
@@ -1402,7 +1422,7 @@ async function downloadResult(): Promise<void> {
                 <template v-else>{{ t('actions.cut') }}</template>
               </button>
               <button
-                class="btn primary merge-preview"
+                class="btn primary merge-preview kt-btn-gold"
                 type="button"
                 :disabled="!(canMerge || canCut) || busy"
                 :title="t(canMerge ? 'actions.mergePreviewHint' : 'actions.cutPreviewHint')"
@@ -1414,7 +1434,7 @@ async function downloadResult(): Promise<void> {
                 <template v-else>{{ t('actions.mergePreview') }}</template>
               </button>
               <button
-                class="btn primary merge"
+                class="btn primary merge kt-btn-gold"
                 type="button"
                 :disabled="!canMerge || busy"
                 :title="t('actions.mergeHint')"
@@ -1427,7 +1447,7 @@ async function downloadResult(): Promise<void> {
                 </template>
               </button>
               <button
-                class="btn primary"
+                class="btn primary kt-btn-gold"
                 type="button"
                 :disabled="!canDownload || busy"
                 :title="downloadNeedsServer ? t('actions.downloadMutedHint') : undefined"
@@ -1437,6 +1457,16 @@ async function downloadResult(): Promise<void> {
                   >{{ statusLabel }} {{ progress }}%</template
                 >
                 <template v-else>{{ t('actions.download') }}</template>
+              </button>
+              <button
+                class="btn"
+                type="button"
+                data-testid="send-to-editor"
+                :disabled="selected?.status !== 'ready' || busy"
+                :title="t('sendToEditor.buttonHint')"
+                @click="onSendToEditor"
+              >
+                {{ t('sendToEditor.button') }}
               </button>
             </div>
           </div>
@@ -2101,6 +2131,7 @@ async function downloadResult(): Promise<void> {
       @close="closeMergePreview"
       @merge="previewKind === 'cut' ? onExport() : onMerge()"
     />
+    <SendToEditorDialog :file="sendFile" @close="sendFile = null" @sent="onSentToEditor" />
   </section>
 </template>
 
@@ -2625,9 +2656,9 @@ async function downloadResult(): Promise<void> {
   min-width: 13em;
 }
 .btn.tiny.preview-play.active {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
+  background: var(--btn-gold-2);
+  border-color: var(--btn-gold-border);
+  color: var(--btn-gold-ink);
 }
 .preview-loop {
   align-items: center;
@@ -2960,14 +2991,7 @@ label.btn {
   background: color-mix(in srgb, var(--ds-danger) 10%, transparent);
 }
 .btn.primary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
   font-weight: var(--ds-weight-semibold);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 .btn:disabled {
   opacity: 0.5;

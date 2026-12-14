@@ -9,6 +9,7 @@
    ========================================================================== */
 
 @import './design-system/tokens-v2.css';
+@import './design-system/gold-buttons.css';
 
 /* === App-eigene Tokens (kein Gegenstück im Design-System) ===
    Abspielkopf der Timeline und Ende-Zeit: blau, damit er sich vom Gold der

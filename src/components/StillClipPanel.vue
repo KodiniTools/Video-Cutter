@@ -380,7 +380,7 @@ onBeforeUnmount(releaseImage)
         </button>
         <button
           type="button"
-          class="btn primary"
+          class="btn primary kt-btn-gold"
           :disabled="!canCreate"
           data-test="still-create"
           @click="create"
@@ -515,14 +515,7 @@ onBeforeUnmount(releaseImage)
   background: transparent;
 }
 .btn.primary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
   font-weight: var(--ds-weight-semibold);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 .btn.block {
   width: 100%;

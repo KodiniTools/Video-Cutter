@@ -355,7 +355,7 @@ onBeforeUnmount(discard)
         </p>
         <div class="actions">
           <button type="button" class="btn" @click="close">{{ t('timelineExport.cancel') }}</button>
-          <button type="submit" class="btn primary" data-testid="export-start">
+          <button type="submit" class="btn primary kt-btn-gold" data-testid="export-start">
             {{ t(phase === 'error' ? 'timelineExport.retry' : 'timelineExport.start') }}
           </button>
         </div>
@@ -431,7 +431,7 @@ onBeforeUnmount(discard)
           </button>
           <a
             v-if="!downloaded"
-            class="btn primary"
+            class="btn primary kt-btn-gold"
             :href="downloadUrl"
             download
             data-testid="export-download"
@@ -585,11 +585,6 @@ progress {
 }
 .btn:hover {
   border-color: var(--ds-accent);
-}
-.btn.primary {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
 }
 .btn.ghost {
   border-color: transparent;

@@ -784,6 +784,7 @@ export const en = {
       'The server does not accept images yet. Please try again later. “+ Image” still inserts images in the browser only.',
     imageLoadFailed: 'The image could not be loaded.',
     audioUnsupported: 'The server does not accept audio files yet. Please try again later.',
+    inTimeline: 'Used in the timeline',
     inUse: 'This file is used in the timeline. Please delete its clips first.',
     rejected: 'Neither video, audio nor image (JPEG, PNG, WebP), skipped: {names}',
     generatedUnsaved:
@@ -1677,6 +1678,25 @@ export const en = {
       files: 'Transferring images ({i}/{n}) …',
       opening: 'Opening project …',
     },
+  },
+  sendToEditor: {
+    button: 'Send to new editor',
+    buttonHint:
+      'Puts the selected video (e.g. the cut result) into the media list of a project in the new editor.',
+    title: 'Send video to the new editor',
+    what: '“{name}” goes into the media list of the chosen project.',
+    choose: 'Target project',
+    currentNamed: 'Open project: {name}',
+    currentNew: 'Current project in the new editor (not saved yet)',
+    currentHint: 'Whatever is open in the new editor stays as it is.',
+    savedHint: 'Saved project, will be opened in the new editor.',
+    loading: 'Loading saved projects …',
+    none: 'No other saved projects.',
+    discards: 'The new editor has unsaved changes. They are lost when another project is opened.',
+    hint: 'The new editor gets its own copy. Save the project there afterwards (or use autosave) so the video stays in the project.',
+    cancel: 'Cancel',
+    confirm: 'Send and open new editor',
+    sending: 'Sending …',
   },
   timelineEditor: {
     title: 'Video editor',
