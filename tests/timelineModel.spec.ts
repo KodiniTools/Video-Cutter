@@ -14,6 +14,7 @@ import {
   moveClip,
   putAsset,
   removeAsset,
+  usedAssetIds,
   removeClip,
   removeTrack,
   secondsToTime,
@@ -136,6 +137,30 @@ describe('removeAsset', () => {
     expect(errorOf(removeAsset(doc, 'nope'))).toBe('asset-not-found')
     expect(Object.keys(unwrap(removeAsset(doc, 'img')).assets)).toEqual(['vid'])
     expect(unwrap(removeAsset(unwrap(removeClip(doc, 'a')), 'vid')).assets.vid).toBeUndefined()
+  })
+})
+
+describe('usedAssetIds', () => {
+  it('nennt Medien von Video-, Ton- und Bild-Clips und vergisst entfernte', () => {
+    expect(usedAssetIds(baseDoc()).size).toBe(0)
+    let doc = unwrap(insertClip(baseDoc(), 'V1', video('a', 0, 2)))
+    doc = unwrap(addTrack(doc, { id: 'O1', kind: 'overlay', name: 'Ebene' }))
+    doc = unwrap(
+      insertClip(doc, 'O1', {
+        id: 'g',
+        kind: 'graphic',
+        start: 0,
+        duration: s(1),
+        data: { kind: 'image', image: 'img' },
+      }),
+    )
+    expect([...usedAssetIds(doc)].sort()).toEqual(['img', 'vid'])
+    doc = unwrap(removeClip(doc, 'a'))
+    expect([...usedAssetIds(doc)]).toEqual(['img'])
+    doc = unwrap(insertClip(doc, 'A1', audio('t', 0, 2)))
+    expect([...usedAssetIds(doc)].sort()).toEqual(['img', 'vid'])
+    doc = unwrap(removeClip(unwrap(removeClip(doc, 'g')), 't'))
+    expect(usedAssetIds(doc).size).toBe(0)
   })
 })
 

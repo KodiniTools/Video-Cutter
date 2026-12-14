@@ -1,0 +1,174 @@
+/* ==========================================================================
+   KodiniTools · Hellgold-Buttons (Video Cutter)
+   --------------------------------------------------------------------------
+   Werte identisch zu Kodinitools-Home #568 (tokens.json › „Buttons (Gold)“)
+   und Alarmtool #119. Gilt für alle gefüllten Aktions-Buttons (Klasse
+   .kt-btn-gold). Abzeichen, Regler, Fortschritt und Schalter bleiben einfarbig;
+   aktive Umschalt-Buttons nutzen flach --btn-gold-2 mit Schrift --btn-gold-ink.
+
+   Dunkel: Hellgold-Verlauf, Schrift #2a1a04 (6,9–12,7:1).
+   Hell:   Hellgold-Verlauf, weiße Schrift mit 1-px-Kontur #2a1a04
+           (Kontur gegen Gold 6,9–13,9:1, Weiß gegen Kontur 16,8:1),
+           Rahmen #7a5218 (≥ 6,3:1 gegen die Seite, WCAG 1.4.11).
+
+   Theme-Mechanik wie tokens-v2.css: Dark auf :root, Light auf
+   html[data-theme='light']. Die Verläufe enthalten var() und stehen deshalb
+   in beiden Blöcken.
+   Spezifität: #app-Präfix, damit die Regeln die scoped Komponenten-Styles
+   (.btn.primary[data-v-…]) sicher überstimmen.
+   ========================================================================== */
+
+/* === Dark (Standard) === */
+:root {
+  --btn-gold-1: #f1deba;
+  --btn-gold-2: #e3c798;
+  --btn-gold-3: #d3ab6f;
+  --btn-gold-hover-1: #e6cca0;
+  --btn-gold-hover-2: #d8b37a;
+  --btn-gold-hover-3: #cc9e5c;
+  --btn-gold-active-1: #d8b37a;
+  --btn-gold-active-2: #d0a464;
+  --btn-gold-active-3: #cc9e5c;
+  --btn-gold-bg: linear-gradient(
+    180deg,
+    var(--btn-gold-1) 0%,
+    var(--btn-gold-2) 45%,
+    var(--btn-gold-3) 100%
+  );
+  --btn-gold-bg-hover: linear-gradient(
+    180deg,
+    var(--btn-gold-hover-1) 0%,
+    var(--btn-gold-hover-2) 45%,
+    var(--btn-gold-hover-3) 100%
+  );
+  --btn-gold-bg-active: linear-gradient(
+    180deg,
+    var(--btn-gold-active-1) 0%,
+    var(--btn-gold-active-2) 50%,
+    var(--btn-gold-active-3) 100%
+  );
+  --btn-gold-ink: #2a1a04;
+  --btn-gold-text: #2a1a04;
+  --btn-gold-contour: none;
+  --btn-gold-icon-contour: none;
+  --btn-gold-border: #d3ab6f;
+  --btn-gold-focus: #f1deba;
+  --btn-gold-shadow: 0 6px 20px rgba(212, 162, 87, 0.22);
+  --btn-gold-shadow-active: inset 0 2px 4px rgba(42, 26, 4, 0.28);
+  --btn-gold-disabled-bg: #3a3324;
+  --btn-gold-disabled-text: #cbbd9c;
+  --btn-gold-disabled-border: #6f6045;
+}
+
+/* === Light === */
+:root[data-theme='light'] {
+  --btn-gold-1: #f7e8c9;
+  --btn-gold-2: #ecd6ae;
+  --btn-gold-3: #dcba85;
+  --btn-gold-hover-1: #efdcb6;
+  --btn-gold-hover-2: #e0c290;
+  --btn-gold-hover-3: #d2a96b;
+  --btn-gold-active-1: #e0c290;
+  --btn-gold-active-2: #d2a96b;
+  --btn-gold-active-3: #cc9e5c;
+  --btn-gold-bg: linear-gradient(
+    180deg,
+    var(--btn-gold-1) 0%,
+    var(--btn-gold-2) 45%,
+    var(--btn-gold-3) 100%
+  );
+  --btn-gold-bg-hover: linear-gradient(
+    180deg,
+    var(--btn-gold-hover-1) 0%,
+    var(--btn-gold-hover-2) 45%,
+    var(--btn-gold-hover-3) 100%
+  );
+  --btn-gold-bg-active: linear-gradient(
+    180deg,
+    var(--btn-gold-active-1) 0%,
+    var(--btn-gold-active-2) 50%,
+    var(--btn-gold-active-3) 100%
+  );
+  --btn-gold-ink: #2a1a04;
+  --btn-gold-text: #ffffff;
+  --btn-gold-contour:
+    1px 0 0 var(--btn-gold-ink), -1px 0 0 var(--btn-gold-ink), 0 1px 0 var(--btn-gold-ink),
+    0 -1px 0 var(--btn-gold-ink), 1px 1px 0 var(--btn-gold-ink), -1px 1px 0 var(--btn-gold-ink),
+    1px -1px 0 var(--btn-gold-ink), -1px -1px 0 var(--btn-gold-ink);
+  --btn-gold-icon-contour: drop-shadow(1px 0 0 var(--btn-gold-ink))
+    drop-shadow(-1px 0 0 var(--btn-gold-ink)) drop-shadow(0 1px 0 var(--btn-gold-ink))
+    drop-shadow(0 -1px 0 var(--btn-gold-ink));
+  --btn-gold-border: #7a5218;
+  --btn-gold-focus: #0058a0;
+  --btn-gold-shadow: 0 2px 8px rgba(122, 82, 24, 0.22);
+  --btn-gold-shadow-active: inset 0 2px 4px rgba(42, 26, 4, 0.28);
+  --btn-gold-disabled-bg: #ece4d0;
+  --btn-gold-disabled-text: #5c4a2c;
+  --btn-gold-disabled-border: #8a7a5c;
+}
+
+/* === Gefüllter Aktions-Button === */
+#app .kt-btn-gold {
+  min-height: 44px;
+  background-color: var(--btn-gold-2);
+  background-image: var(--btn-gold-bg);
+  color: var(--btn-gold-text);
+  text-shadow: var(--btn-gold-contour);
+  border: 1px solid var(--btn-gold-border);
+  box-shadow: var(--btn-gold-shadow);
+  font-weight: var(--ds-weight-semibold);
+  opacity: 1;
+}
+#app .kt-btn-gold svg {
+  filter: var(--btn-gold-icon-contour);
+}
+#app .kt-btn-gold:hover:not(:disabled):not([aria-disabled='true']) {
+  background-color: var(--btn-gold-hover-2);
+  background-image: var(--btn-gold-bg-hover);
+  border-color: var(--btn-gold-border);
+}
+#app .kt-btn-gold:active:not(:disabled):not([aria-disabled='true']) {
+  background-color: var(--btn-gold-active-2);
+  background-image: var(--btn-gold-bg-active);
+  box-shadow: var(--btn-gold-shadow-active);
+}
+#app .kt-btn-gold:focus-visible {
+  outline: 3px solid var(--btn-gold-focus);
+  outline-offset: 3px;
+  box-shadow: var(--btn-gold-shadow);
+}
+#app .kt-btn-gold:disabled,
+#app .kt-btn-gold[aria-disabled='true'] {
+  background-color: var(--btn-gold-disabled-bg);
+  background-image: none;
+  color: var(--btn-gold-disabled-text);
+  text-shadow: none;
+  border: 1px dashed var(--btn-gold-disabled-border);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+#app .kt-btn-gold:disabled svg,
+#app .kt-btn-gold[aria-disabled='true'] svg {
+  filter: none;
+}
+
+/* === Windows-Kontrastmodus === */
+@media (forced-colors: active) {
+  #app .kt-btn-gold {
+    text-shadow: none;
+    border-color: ButtonText;
+    forced-color-adjust: auto;
+  }
+  #app .kt-btn-gold svg {
+    filter: none;
+  }
+  #app .kt-btn-gold:disabled,
+  #app .kt-btn-gold[aria-disabled='true'] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+  #app .kt-btn-gold:focus-visible {
+    outline-color: Highlight;
+  }
+}

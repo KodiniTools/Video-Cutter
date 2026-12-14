@@ -545,7 +545,7 @@ function preview(text: string): string {
 
     <button
       v-if="overlays.length"
-      class="btn primary block burn"
+      class="btn primary block burn kt-btn-gold"
       type="button"
       :disabled="!canBurn || !allValid || busy"
       :title="t('text.burnHint')"
@@ -642,14 +642,6 @@ function preview(text: string): string {
 }
 .btn.block:hover:not(:disabled) {
   background: var(--ds-accent-soft);
-}
-.btn.primary {
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 
 .text-list {

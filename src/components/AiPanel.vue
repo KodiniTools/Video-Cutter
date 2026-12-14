@@ -335,7 +335,7 @@ const taskLabel = computed(() => {
               </li>
             </ul>
             <button
-              class="btn block primary"
+              class="btn block primary kt-btn-gold"
               type="button"
               :disabled="busy || !checked.length"
               @click="onApply"
@@ -419,14 +419,6 @@ const taskLabel = computed(() => {
 }
 .btn.block:hover:not(:disabled) {
   background: var(--ds-accent-soft);
-}
-.btn.primary {
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 .field-col {
   display: flex;
