@@ -215,6 +215,18 @@ describe('PreviewStore', () => {
     expect(await store.wait(second.segments[1].key, 100)).toBe('gone')
   })
 
+  it('versucht einen fehlgeschlagenen Abschnitt nach der Wartezeit beim nächsten Plan erneut', async () => {
+    store = new PreviewStore({ dir, concurrent: 1, retryErrorMs: 0, run: fakeRun })
+    await store.init()
+    const plan = store.plan(doc(4), sources)
+    const failing = store.wait(plan.segments[0].key, 5000)
+    await runs[0].finish(false)
+    expect(await failing).toBe('error')
+    // Gleicher Plan (gleicher Schlüssel): nicht mehr im Fehler, ein zweiter Lauf startet.
+    expect(store.plan(doc(4), sources).segments[0].state).not.toBe('error')
+    expect(runs).toHaveLength(2)
+  })
+
   it('meldet Fehler, hält die Obergrenze des Speichers ein und räumt beim Start auf', async () => {
     store = new PreviewStore({ dir, maxBytes: 2500, concurrent: 1, run: fakeRun })
     await store.init()

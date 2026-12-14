@@ -362,6 +362,27 @@ describe('GraphicStore und echtes FFmpeg', () => {
     expect(await readdir(path.join(dir, 'store'))).toEqual([`${a.id}.png`])
   })
 
+  it('Datei von außen gelöscht: gilt als fehlend und lässt sich neu ablegen', async () => {
+    const store = new GraphicStore({ dir: path.join(dir, 'gone'), maxBytes: 1024 * 1024 })
+    await store.init()
+    const a = await store.put(png)
+    await rm(a.path)
+    expect(store.get(a.id)).toBeUndefined()
+    const { missing } = resolveDocGraphics(
+      {
+        tracks: [{ kind: 'overlay', clips: [{ graphic: { png: a.id } }] }],
+      } as unknown as Parameters<typeof resolveDocGraphics>[0],
+      (id) => store.get(id),
+    )
+    expect(missing).toEqual([a.id])
+    // Erneutes Hochladen schreibt die Datei wieder, auch wenn der Eintrag noch bekannt wäre.
+    const b = await store.put(png)
+    await rm(b.path)
+    expect((await store.put(png)).id).toBe(a.id)
+    expect(await readdir(path.join(dir, 'gone'))).toEqual([`${a.id}.png`])
+    expect(store.get(a.id)).toMatchObject({ width: 200, height: 100 })
+  })
+
   it('hält die Obergrenze ein und behält das zuletzt Abgelegte', async () => {
     const store = new GraphicStore({ dir: path.join(dir, 'small'), maxBytes: png.length + 10 })
     await store.init()

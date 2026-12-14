@@ -132,6 +132,8 @@ interface Job {
   encode: PreviewEncode
   state: 'queued' | 'rendering' | 'error'
   error?: string
+  /** Zeitpunkt des Fehlschlags (ms), für den erneuten Versuch. */
+  failedAt?: number
   handle?: RunHandle
   waiters: Array<(state: 'ready' | 'error' | 'gone') => void>
 }
@@ -148,6 +150,8 @@ export interface PreviewStoreOptions {
   concurrent?: number
   threads?: number
   timeoutMs?: number
+  /** Frühestens nach so vielen ms wird ein fehlgeschlagener Abschnitt erneut versucht. */
+  retryErrorMs?: number
   /** Für Tests austauschbar. */
   run?: typeof runFfmpeg
 }
@@ -158,6 +162,7 @@ export class PreviewStore {
   private concurrent: number
   private threads: number
   private timeoutMs: number
+  private retryErrorMs: number
   private run: typeof runFfmpeg
 
   private cache = new Map<string, Cached>()
@@ -175,6 +180,7 @@ export class PreviewStore {
     this.concurrent = Math.max(1, Math.trunc(opts.concurrent ?? config.previewConcurrent))
     this.threads = Math.max(1, Math.trunc(opts.threads ?? config.previewThreads))
     this.timeoutMs = opts.timeoutMs ?? config.previewTimeoutMs
+    this.retryErrorMs = opts.retryErrorMs ?? 10_000
     this.run = opts.run ?? runFfmpeg
   }
 
@@ -247,9 +253,15 @@ export class PreviewStore {
     const now = Date.now()
     for (const [key, compiled] of wanted) {
       const cached = this.cache.get(key)
-      if (cached) cached.lastUsed = now
-      else if (!this.jobs.has(key))
-        this.jobs.set(key, { key, compiled, encode, state: 'queued', waiters: [] })
+      if (cached) {
+        cached.lastUsed = now
+        continue
+      }
+      const job = this.jobs.get(key)
+      // Fehlgeschlagen und nicht gerade eben: noch einmal versuchen. Die Ursache
+      // kann behoben sein (z. B. eine fehlende Grafik wurde neu hochgeladen).
+      const retry = job?.state === 'error' && now - (job.failedAt ?? 0) >= this.retryErrorMs
+      if (!job || retry) this.jobs.set(key, { key, compiled, encode, state: 'queued', waiters: [] })
     }
 
     // Reihenfolge: ab dem Abspielkopf vorwärts, begrenzt auf ein Fenster.
@@ -390,6 +402,7 @@ export class PreviewStore {
       if (!this.stopped && this.jobs.get(job.key) === job) {
         job.state = 'error'
         job.error = 'Vorschau konnte nicht gerendert werden.'
+        job.failedAt = Date.now()
         console.error(`Vorschau-Abschnitt ${job.key} fehlgeschlagen:`, err)
         for (const done of job.waiters.splice(0)) done('error')
       }
