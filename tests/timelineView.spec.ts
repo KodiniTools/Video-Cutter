@@ -472,7 +472,12 @@ describe('Timeline-Ansicht', () => {
     await gallery().get('[data-pick=arrow]').trigger('click')
     store.seek(s(8))
     await toggle.trigger('click')
-    await gallery().get('[data-pick="emoji:🔥"]').trigger('click')
+    // Ohne Emoji im Selektor: jsdom findet Zeichen außerhalb der BMP in Attribut-Selektoren nicht.
+    const fire = gallery()
+      .findAll('[data-pick]')
+      .find((b) => b.attributes('data-pick') === 'emoji:🔥')
+    expect(fire).toBeDefined()
+    await fire!.trigger('click')
     expect(clips().map((c) => (c.kind === 'graphic' ? c.data.kind : ''))).toEqual([
       'symbol',
       'arrow',
