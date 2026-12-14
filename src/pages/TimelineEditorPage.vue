@@ -89,7 +89,7 @@ function openProjects(): void {
         <RouterLink :to="{ name: 'classic' }">{{ t('timelineEditor.back') }}</RouterLink>
         <button
           type="button"
-          class="export-btn"
+          class="export-btn kt-btn-gold"
           data-testid="open-export"
           :disabled="store.duration <= 0"
           :title="store.duration <= 0 ? t('timelineExport.empty') : undefined"
@@ -152,11 +152,7 @@ function openProjects(): void {
 .export-btn {
   height: var(--ds-control-sm);
   padding: 0 var(--ds-space-4);
-  border: 1px solid var(--ds-accent);
   border-radius: var(--ds-radius-md);
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
-  font-weight: var(--ds-weight-semibold);
   cursor: pointer;
 }
 .project-btn {

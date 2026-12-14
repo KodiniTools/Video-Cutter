@@ -126,7 +126,12 @@ function onBackdrop(e: MouseEvent): void {
         <button class="btn" type="button" @click="emit('close')">
           {{ t('mergePreview.close') }}
         </button>
-        <button class="btn primary" type="button" :disabled="mergeDisabled" @click="emit('merge')">
+        <button
+          class="btn primary kt-btn-gold"
+          type="button"
+          :disabled="mergeDisabled"
+          @click="emit('merge')"
+        >
           {{ t(`${key}.confirm`) }}
         </button>
       </div>
@@ -252,13 +257,6 @@ function onBackdrop(e: MouseEvent): void {
   border-color: transparent;
 }
 .btn.primary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
   font-weight: var(--ds-weight-semibold);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 </style>

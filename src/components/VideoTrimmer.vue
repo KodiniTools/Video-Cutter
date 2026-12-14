@@ -1412,7 +1412,7 @@ async function downloadResult(): Promise<void> {
 
             <div class="action-buttons">
               <button
-                class="btn primary export"
+                class="btn primary export kt-btn-gold"
                 type="button"
                 :disabled="!canCut || busy"
                 :title="t('actions.cutHint')"
@@ -1422,7 +1422,7 @@ async function downloadResult(): Promise<void> {
                 <template v-else>{{ t('actions.cut') }}</template>
               </button>
               <button
-                class="btn primary merge-preview"
+                class="btn primary merge-preview kt-btn-gold"
                 type="button"
                 :disabled="!(canMerge || canCut) || busy"
                 :title="t(canMerge ? 'actions.mergePreviewHint' : 'actions.cutPreviewHint')"
@@ -1434,7 +1434,7 @@ async function downloadResult(): Promise<void> {
                 <template v-else>{{ t('actions.mergePreview') }}</template>
               </button>
               <button
-                class="btn primary merge"
+                class="btn primary merge kt-btn-gold"
                 type="button"
                 :disabled="!canMerge || busy"
                 :title="t('actions.mergeHint')"
@@ -1447,7 +1447,7 @@ async function downloadResult(): Promise<void> {
                 </template>
               </button>
               <button
-                class="btn primary"
+                class="btn primary kt-btn-gold"
                 type="button"
                 :disabled="!canDownload || busy"
                 :title="downloadNeedsServer ? t('actions.downloadMutedHint') : undefined"
@@ -2656,9 +2656,9 @@ async function downloadResult(): Promise<void> {
   min-width: 13em;
 }
 .btn.tiny.preview-play.active {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
+  background: var(--btn-gold-2);
+  border-color: var(--btn-gold-border);
+  color: var(--btn-gold-ink);
 }
 .preview-loop {
   align-items: center;
@@ -2991,14 +2991,7 @@ label.btn {
   background: color-mix(in srgb, var(--ds-danger) 10%, transparent);
 }
 .btn.primary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
   font-weight: var(--ds-weight-semibold);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 .btn:disabled {
   opacity: 0.5;

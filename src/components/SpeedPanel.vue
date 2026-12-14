@@ -102,7 +102,7 @@ function onInput(ev: Event): void {
     </p>
 
     <button
-      class="btn primary apply"
+      class="btn primary apply kt-btn-gold"
       type="button"
       :disabled="!canApply || step === 0 || busy"
       :title="t('videoSpeed.applyHint')"
@@ -161,13 +161,7 @@ function onInput(ev: Event): void {
   background: transparent;
 }
 .btn.primary {
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
   font-weight: var(--ds-weight-semibold);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 .speed-panel {
   display: flex;

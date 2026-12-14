@@ -869,7 +869,7 @@ function symbolPath(s: GraphicSymbol): string {
 
     <button
       v-if="overlays.length"
-      class="btn primary block burn"
+      class="btn primary block burn kt-btn-gold"
       type="button"
       :disabled="!canBurn || !allValid || busy"
       :title="t('graphics.burnHint')"
@@ -963,14 +963,6 @@ function symbolPath(s: GraphicSymbol): string {
 }
 .btn.block:hover:not(:disabled) {
   background: var(--ds-accent-soft);
-}
-.btn.primary {
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 
 .text-list {

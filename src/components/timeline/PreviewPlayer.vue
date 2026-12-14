@@ -701,9 +701,9 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 .grid-toggle.active {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
+  border-color: var(--btn-gold-border);
+  background: var(--btn-gold-2);
+  color: var(--btn-gold-ink);
 }
 .grid-toggle:hover:not(.active):not(:disabled) {
   border-color: var(--ds-accent);
@@ -816,9 +816,9 @@ onBeforeUnmount(() => {
   color: var(--ds-success);
 }
 .nudge-step.active {
-  border-color: var(--ds-accent);
-  background: var(--ds-accent);
-  color: var(--ds-on-accent);
+  border-color: var(--btn-gold-border);
+  background: var(--btn-gold-2);
+  color: var(--btn-gold-ink);
 }
 .nudge button:hover:not(:disabled):not(.active) {
   border-color: var(--ds-accent);

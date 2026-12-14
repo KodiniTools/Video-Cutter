@@ -249,7 +249,12 @@ function formatSize(bytes: number): string {
           data-testid="project-name"
         />
         <div class="save-actions">
-          <button class="btn primary" type="submit" :disabled="!canSave" data-testid="project-save">
+          <button
+            class="btn primary kt-btn-gold"
+            type="submit"
+            :disabled="!canSave"
+            data-testid="project-save"
+          >
             {{ current ? t('projects.save') : t('projects.saveNew') }}
           </button>
           <button
@@ -276,7 +281,7 @@ function formatSize(bytes: number): string {
         <div v-if="confirm?.action === 'new'" class="confirm" role="group">
           <span class="confirm-text">{{ t('projects.confirmOpen') }}</span>
           <button
-            class="btn tiny primary"
+            class="btn tiny primary kt-btn-gold"
             type="button"
             data-testid="project-confirm"
             @click="doNew"
@@ -373,7 +378,7 @@ function formatSize(bytes: number): string {
               @keydown.esc.stop.prevent="editing = null"
             />
             <button
-              class="btn tiny primary"
+              class="btn tiny primary kt-btn-gold"
               type="submit"
               :disabled="!canRename"
               data-testid="project-rename-save"
@@ -392,7 +397,7 @@ function formatSize(bytes: number): string {
             </span>
             <button
               class="btn tiny"
-              :class="confirm.action === 'delete' ? 'danger' : 'primary'"
+              :class="confirm.action === 'delete' ? 'danger' : 'primary kt-btn-gold'"
               type="button"
               :disabled="locked"
               data-testid="project-confirm"
@@ -543,14 +548,7 @@ function formatSize(bytes: number): string {
   background: transparent;
 }
 .btn.primary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
   font-weight: var(--ds-weight-semibold);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 .btn.danger,
 .btn.ghost.danger {

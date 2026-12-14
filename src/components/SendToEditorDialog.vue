@@ -180,7 +180,7 @@ function onBackdrop(e: MouseEvent): void {
           {{ t('sendToEditor.cancel') }}
         </button>
         <button
-          class="btn primary"
+          class="btn primary kt-btn-gold"
           type="button"
           data-testid="send-to-editor-confirm"
           :disabled="sending"
@@ -321,13 +321,6 @@ function onBackdrop(e: MouseEvent): void {
   border-color: transparent;
 }
 .btn.primary {
-  background: var(--ds-accent);
-  border-color: var(--ds-accent);
-  color: var(--ds-on-accent);
   font-weight: var(--ds-weight-semibold);
-}
-.btn.primary:hover:not(:disabled) {
-  background: var(--ds-accent-hover);
-  border-color: var(--ds-accent-hover);
 }
 </style>
