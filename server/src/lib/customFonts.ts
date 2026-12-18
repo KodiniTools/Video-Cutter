@@ -1,3 +1,4 @@
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { readdir, readFile, writeFile, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { readFontMetrics, previewShift, winRatio } from './fontMetrics'
@@ -167,9 +168,31 @@ export function buildFontconfig(fonts: CustomFont[], dirs: string[], cacheDir: s
 
 /** Pfad der erzeugten fontconfig-Datei (null = keine eigenen Schriften). */
 let fontconfigFile: string | null = null
+/** Inhalt und Cache-Ordner der Datei, um sie bei Bedarf neu zu schreiben. */
+let fontconfigText = ''
+let fontconfigCacheDir = ''
+
+/**
+ * Die Datei liegt im Arbeitsordner (TMP_DIR). Räumt das System dort auf,
+ * fehlt sie, und libass nimmt ohne Meldung eine Ersatzschrift. Deshalb vor
+ * jedem Rendern prüfen und bei Bedarf neu schreiben.
+ */
+function ensureFontconfig(file: string): void {
+  try {
+    if (!existsSync(fontconfigCacheDir)) mkdirSync(fontconfigCacheDir, { recursive: true })
+    if (existsSync(file)) return
+    mkdirSync(path.dirname(file), { recursive: true })
+    writeFileSync(file, fontconfigText, 'utf8')
+    console.warn(`Eigene Schriften: ${file} fehlte und wurde neu geschrieben.`)
+  } catch (err) {
+    console.error('Eigene Schriften: fonts.conf nicht schreibbar:', err)
+  }
+}
 
 export function customFontsEnv(): NodeJS.ProcessEnv | undefined {
-  return fontconfigFile ? { ...process.env, FONTCONFIG_FILE: fontconfigFile } : undefined
+  if (!fontconfigFile) return undefined
+  ensureFontconfig(fontconfigFile)
+  return { ...process.env, FONTCONFIG_FILE: fontconfigFile }
 }
 
 /** Beim Serverstart: Schriften einlesen und fontconfig-Datei schreiben. */
@@ -185,7 +208,9 @@ export async function initCustomFonts(dir: string, workDir: string): Promise<Cus
   await rm(cacheDir, { recursive: true, force: true })
   await mkdir(cacheDir, { recursive: true })
   const file = path.join(workDir, 'fonts.conf')
-  await writeFile(file, buildFontconfig(fonts, [dir], cacheDir), 'utf8')
+  fontconfigText = buildFontconfig(fonts, [dir], cacheDir)
+  fontconfigCacheDir = cacheDir
+  await writeFile(file, fontconfigText, 'utf8')
   fontconfigFile = file
   return fonts
 }

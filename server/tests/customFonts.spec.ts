@@ -111,3 +111,31 @@ describe('eigene Schriften im Text', () => {
     expect(buildAssEvent(o, 1000, 1000)).toContain('\\fnVCF Demo Bold\\b0\\fs125')
   })
 })
+
+describe('customFontsEnv', () => {
+  it('schreibt eine gelöschte fonts.conf vor dem Rendern neu', async () => {
+    const { mkdtemp, rm: rmDir, readFile: read } = await import('node:fs/promises')
+    const { existsSync } = await import('node:fs')
+    const os = await import('node:os')
+    const { initCustomFonts, customFontsEnv } = await import('../src/lib/customFonts')
+    const work = await mkdtemp(path.join(os.tmpdir(), 'vc-fonts-'))
+    try {
+      const dir = path.resolve(__dirname, '../../src/assets/fonts')
+      const fonts = await initCustomFonts(dir, work)
+      expect(fonts.length).toBeGreaterThan(0)
+      const file = customFontsEnv()?.FONTCONFIG_FILE
+      expect(file).toBe(path.join(work, 'fonts.conf'))
+      const before = await read(file!, 'utf8')
+
+      // Aufräumdienst löscht Datei und Cache-Ordner.
+      await rmDir(file!)
+      await rmDir(path.join(work, 'fontconfig-cache'), { recursive: true })
+      expect(customFontsEnv()?.FONTCONFIG_FILE).toBe(file)
+      expect(await read(file!, 'utf8')).toBe(before)
+      expect(existsSync(path.join(work, 'fontconfig-cache'))).toBe(true)
+    } finally {
+      await initCustomFonts(path.join(work, 'gibt-es-nicht'), work)
+      await rmDir(work, { recursive: true, force: true })
+    }
+  })
+})
