@@ -891,6 +891,38 @@ export const de = {
       scale: 'Größe am Abspielkopf',
       hint: 'Keyframes bewegen die Grafik: Setzen Sie einen am Abspielkopf, gehen Sie an eine andere Stelle und ändern Sie dort Position oder Größe (auch durch Ziehen in der Vorschau), dann entsteht der nächste von selbst. Dazwischen ändern sich Position und Größe gleichmäßig.',
     },
+    clipDefault: {
+      title: 'Video-Standard',
+      parts: {
+        transition: 'Übergang am Anfang',
+        fadeOut: 'Ausblenden am Ende',
+        color: 'Farbkorrektur',
+        audio: 'Ton (Lautstärke und Ton-Blende)',
+      },
+      save: 'Als Standard für alle Videos',
+      update: 'Als neuen Standard speichern',
+      saveTitle:
+        'Speichert die angehakten Einstellungen dieses Videos als Standard. Alle vorhandenen und neu eingefügten Videos übernehmen sie.',
+      apply: 'Auf alle Videos anwenden ({n})',
+      applyTitle:
+        'Setzt die angehakten Einstellungen aller Videos dieses Projekts auf den gespeicherten Standard.',
+      clear: 'Standard aufheben',
+      clearTitle:
+        'Hebt den gespeicherten Standard auf. Vorhandene Videos bleiben, wie sie sind; neue Videos bekommen wieder keine Vorgaben.',
+      saved: 'Standard: {what}',
+      sumTransition: 'Übergang {type} {s} s',
+      sumNoTransition: 'kein Übergang',
+      sumFadeOut: 'Ausblenden {s} s',
+      sumNoFadeOut: 'kein Ausblenden',
+      sumColor: 'Farbkorrektur',
+      sumNoColor: 'keine Farbkorrektur',
+      sumAudio: 'Ton {gain} %, Blende {in} s / {out} s',
+      none: 'Kein Standard gespeichert. Haken Sie an, was gelten soll, und speichern Sie: Alle vorhandenen und neuen Videos übernehmen es. Einzelne Videos bleiben danach änderbar.',
+      active: 'Dieses Video entspricht dem Standard. Sie können es trotzdem einzeln ändern.',
+      differs: 'Dieses Video weicht vom Standard ab (eigene Einstellungen).',
+      applied: 'Kein Video musste geändert werden. | 1 Video übernommen. | {n} Videos übernommen.',
+      cleared: 'Standard aufgehoben. Die Videos bleiben, wie sie sind.',
+    },
     clipInspector: {
       title: 'Clip',
       timing: 'Länge {length} · Quelle {from} bis {to}',

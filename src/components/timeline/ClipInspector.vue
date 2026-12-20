@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import ClipAudio from './clip/ClipAudio.vue'
 import ClipColor from './clip/ClipColor.vue'
 import ClipCrop from './clip/ClipCrop.vue'
+import ClipDefault from './clip/ClipDefault.vue'
 import ClipLayout from './clip/ClipLayout.vue'
 import ClipTransition from './clip/ClipTransition.vue'
 import { useClipGesture } from './clip/useClipGesture'
@@ -127,6 +128,7 @@ const timing = computed(() => {
       <ClipCrop :video="video" :gesture="gesture" :follow="follow" />
       <ClipColor :video="video" :gesture="gesture" />
       <ClipLayout :video="video" :gesture="gesture" />
+      <ClipDefault :key="video.id" :video="video" :gesture="gesture" />
     </template>
     <p class="hint">
       {{ audio ? t('timeline.clipInspector.hint') : t('timeline.clipInspector.hintNoAudio') }}
