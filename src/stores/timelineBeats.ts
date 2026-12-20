@@ -113,8 +113,8 @@ export const useTimelineBeatsStore = defineStore('timelineBeats', () => {
     return { info: result.info }
   }
 
-  function applyMarkers(effect: MarkerEffectKind | null) {
-    return run(() => addBeatMarkers(timeline.doc, times.value, { effect }))
+  function applyMarkers(effect: MarkerEffectKind | null, intensity?: number) {
+    return run(() => addBeatMarkers(timeline.doc, times.value, { effect, intensity }))
   }
 
   function removeMarkers() {

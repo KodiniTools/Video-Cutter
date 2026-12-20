@@ -1417,6 +1417,9 @@ export const de = {
         },
         color: 'Farbe',
         intensity: 'Stärke',
+        allIntensity: 'Stärke aller Effekte ({n} Marker)',
+        allIntensityTitle:
+          'Setzt die Stärke der Effekte an allen Markern auf einmal. Einzelne Marker lassen sich danach wieder anders einstellen.',
         duration: 'Dauer',
         rate: 'Blitze',
         perSecond: 'je s',
@@ -1487,6 +1490,10 @@ export const de = {
       points: '{n} Rasterpunkte im Clip',
       show: 'Raster auf der Timeline zeigen und daran einrasten',
       markersTitle: 'Marker',
+      intensity: 'Stärke des Effekts',
+      intensityHint:
+        'Ändert sofort den Effekt an allen {n} Takt-Markern mit Effekt und gilt für neu gesetzte.',
+      intensityNew: 'Gilt für die Takt-Marker, die Sie jetzt setzen.',
       effect: 'Drop-Effekt',
       noEffect: 'ohne Effekt',
       applyMarkers: 'Marker auf den Takt setzen',

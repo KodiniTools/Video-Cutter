@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import RangeSpinner from './RangeSpinner.vue'
 import { BEATS_UNSUPPORTED } from '@/lib/beatsApi'
@@ -8,10 +8,14 @@ import { useTimelineBeatsStore } from '@/stores/timelineBeats'
 import { BEAT_GRIDS, GRID_STEP, MAX_BEAT_OFFSET, beatSourceClip } from '@/timeline/beats'
 import { clipGraphic } from '@/timeline/graphics'
 import {
+  DEFAULT_MARKER_EFFECTS,
   findClip,
   MARKER_EFFECTS,
+  markerEffectsIntensity,
+  MIN_EFFECT_INTENSITY,
   MAX_MARKERS,
   type Clip,
+  type Marker,
   type MarkerEffectKind,
   type OpError,
 } from '@/timeline/model'
@@ -83,6 +87,39 @@ async function detect(): Promise<void> {
 // --- Übernehmen ----------------------------------------------------------------
 
 const effect = ref<MarkerEffectKind | ''>('')
+
+// Stärke des Effekts: gilt für neue Takt-Marker und ändert sofort die Effekte
+// aller vorhandenen Takt-Marker (ein Verlaufsschritt je Zug).
+const isBeat = (m: Marker) => m.beat === true
+const beatEffects = computed(() => store.doc.markers.filter((m) => m.beat && m.effect))
+const beatLevel = computed(() => markerEffectsIntensity(store.doc, isBeat))
+const intensity = ref(DEFAULT_MARKER_EFFECTS.flash.intensity)
+watch(effect, (kind) => {
+  if (kind) intensity.value = beatLevel.value ?? DEFAULT_MARKER_EFFECTS[kind].intensity
+})
+const shownIntensity = computed(() => beatLevel.value ?? intensity.value)
+const intensityReset = computed(() => {
+  const kind = effect.value || beatEffects.value[0]?.effect?.kind || 'flash'
+  return DEFAULT_MARKER_EFFECTS[kind].intensity
+})
+let sliding = false
+function onIntensity(e: Event): void {
+  const v = Number((e.target as HTMLInputElement).value)
+  if (!Number.isFinite(v)) return
+  intensity.value = v
+  if (beatEffects.value.length === 0) return
+  if (!sliding) {
+    store.beginGesture()
+    sliding = true
+  }
+  store.setMarkerEffectsIntensity(v, isBeat)
+}
+function endIntensity(): void {
+  if (!sliding) return
+  sliding = false
+  store.endGesture()
+}
+onBeforeUnmount(endIntensity)
 const note = ref('')
 const noteWarn = ref(false)
 
@@ -110,7 +147,7 @@ function show(text: string, warn = false): void {
 }
 
 function applyMarkers(): void {
-  const r = beats.applyMarkers(effect.value || null)
+  const r = beats.applyMarkers(effect.value || null, intensity.value)
   if ('error' in r) return show(reason(r.error), true)
   const { added, dropped } = r.info
   if (added === 0 && dropped === 0) return show(t('timeline.beats.markersNone'))
@@ -340,6 +377,28 @@ function removeElements(): void {
               </option>
             </select>
           </label>
+          <label v-if="effect || beatEffects.length" class="field">
+            <span>{{ t('timeline.beats.intensity') }}</span>
+            <span class="slider">
+              <RangeSpinner
+                :min="MIN_EFFECT_INTENSITY"
+                max="1"
+                step="0.05"
+                :scale="100"
+                :value="shownIntensity"
+                :reset="intensityReset"
+                data-testid="beat-effect-intensity"
+                @input="onIntensity"
+                @change="endIntensity"
+              />
+              <span class="unit">%</span>
+            </span>
+            <small class="hint">{{
+              beatEffects.length
+                ? t('timeline.beats.intensityHint', { n: beatEffects.length })
+                : t('timeline.beats.intensityNew')
+            }}</small>
+          </label>
           <button
             type="button"
             class="btn"
@@ -552,6 +611,15 @@ h3 {
 }
 .hint.warn {
   color: var(--ds-danger, #b3261e);
+}
+.slider {
+  display: flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+.slider > :first-child {
+  flex: 1;
+  min-width: 0;
 }
 .btn {
   padding: var(--ds-space-2) var(--ds-space-3);

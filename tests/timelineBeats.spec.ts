@@ -383,9 +383,25 @@ describe('BeatPanel', () => {
     expect(beats.times).toEqual([1, 3, 5, 7, 9].map((x) => x * S))
 
     await wrapper.get('[data-testid="beat-effect"]').setValue('flash')
+    const level = () => wrapper.get('input[type="range"][data-testid="beat-effect-intensity"]')
+    expect(Number((level().element as HTMLInputElement).value)).toBe(0.8)
+    await level().setValue('0.3')
+    await level().trigger('change')
     await wrapper.get('[data-testid="beat-apply-markers"]').trigger('click')
     expect(store.doc.markers.filter((m) => m.beat)).toHaveLength(5)
     expect(store.doc.markers.every((m) => m.effect?.kind === 'flash')).toBe(true)
+    expect(store.doc.markers.every((m) => m.effect?.intensity === 0.3)).toBe(true)
+    // Regler ändert sofort alle Takt-Effekte, ein Rückgängig-Schritt je Zug.
+    // Ziehen: nur input-Ereignisse, erst `change` schließt den Zug.
+    for (const v of ['0.4', '0.5']) {
+      ;(level().element as HTMLInputElement).value = v
+      await level().trigger('input')
+    }
+    await level().trigger('change')
+    expect(store.doc.markers.every((m) => m.effect?.intensity === 0.5)).toBe(true)
+    store.undo()
+    expect(store.doc.markers.every((m) => m.effect?.intensity === 0.3)).toBe(true)
+    store.redo()
     expect(wrapper.get('[data-testid="beat-note"]').text()).toContain('5')
 
     await wrapper.get('[data-testid="beat-grid"]').setValue('two')
