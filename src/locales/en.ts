@@ -1344,6 +1344,11 @@ export const en = {
       name: 'Marker name',
       namePlaceholder: 'Name, e.g. Intro',
       remove: 'Delete marker',
+      removeAll: 'Delete all markers ({n})',
+      removeAllTitle:
+        'Deletes all markers of the timeline at once (including beat and scene markers and their effects). Elements at the markers stay. “Undo” brings the markers back.',
+      removedAll:
+        'No marker deleted. | 1 marker deleted. “Undo” brings it back. | {n} markers deleted. “Undo” brings them back.',
       unnamed: 'Unnamed marker',
       flag: 'Marker “{name}” at {time}',
       selectHint: 'Click a marker in the ruler to name or delete it. Drag to move it.',

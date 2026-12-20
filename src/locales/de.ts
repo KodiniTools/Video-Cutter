@@ -1364,6 +1364,11 @@ export const de = {
       name: 'Name des Markers',
       namePlaceholder: 'Name, z. B. Intro',
       remove: 'Marker löschen',
+      removeAll: 'Alle Marker löschen ({n})',
+      removeAllTitle:
+        'Löscht alle Marker der Timeline auf einmal (auch Takt- und Szenen-Marker samt Effekten). Elemente an den Markern bleiben liegen. „Rückgängig“ holt die Marker zurück.',
+      removedAll:
+        'Kein Marker gelöscht. | 1 Marker gelöscht. „Rückgängig“ holt ihn zurück. | {n} Marker gelöscht. „Rückgängig“ holt sie zurück.',
       unnamed: 'Marker ohne Namen',
       flag: 'Marker „{name}“ bei {time}',
       selectHint:

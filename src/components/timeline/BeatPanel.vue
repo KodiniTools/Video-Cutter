@@ -544,6 +544,15 @@ function removeElements(): void {
       >
         {{ elNote }}
       </p>
+      <button
+        v-if="!beats.analysis || sourceGone || noBeat"
+        type="button"
+        class="btn"
+        data-testid="beat-remove-markers"
+        @click="removeMarkers"
+      >
+        {{ t('timeline.beats.removeMarkers', { n: beats.beatMarkers }) }}
+      </button>
       <small class="hint">{{ t('timeline.beats.elements.single') }}</small>
     </fieldset>
   </section>
