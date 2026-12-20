@@ -9,9 +9,9 @@ export function chapterTime(at: Time): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
-/** Marker, die als Kapitel zählen (Takt-Marker nicht). */
+/** Marker, die als Kapitel zählen (Takt- und Szenen-Marker nicht). */
 export function chapterMarkers(markers: readonly Marker[]): Marker[] {
-  return markers.filter((m) => !m.beat)
+  return markers.filter((m) => !m.beat && !m.scene)
 }
 
 /**

@@ -488,7 +488,11 @@ function onKeydown(event: KeyboardEvent): void {
               :key="m.marker.id"
               type="button"
               class="marker"
-              :class="{ active: m.marker.id === selectedMarkerId, beat: m.marker.beat }"
+              :class="{
+                active: m.marker.id === selectedMarkerId,
+                beat: m.marker.beat,
+                scene: m.marker.scene,
+              }"
               :data-marker="m.marker.id"
               :style="{ left: `${m.left}px` }"
               :title="m.marker.label || t('timeline.marker.unnamed')"
@@ -574,7 +578,7 @@ function onKeydown(event: KeyboardEvent): void {
           v-for="m in markers"
           :key="m.marker.id"
           class="marker-line"
-          :class="{ beat: m.marker.beat }"
+          :class="{ beat: m.marker.beat, scene: m.marker.scene }"
           :style="{ left: `${HEADER_WIDTH + m.left}px` }"
         ></div>
         <div
@@ -774,6 +778,17 @@ function onKeydown(event: KeyboardEvent): void {
 }
 .marker-line.beat {
   opacity: 0.35;
+}
+/* Szenen-Marker: schmales Fähnchen ohne Namen, blaue Linie. */
+.marker.scene {
+  min-width: 6px;
+  padding: 0;
+  border-left-color: #1e6fd9;
+  background: rgba(30, 111, 217, 0.25);
+}
+.marker-line.scene {
+  border-left-color: #1e6fd9;
+  opacity: 0.6;
 }
 /* Takt-Raster (noch nicht übernommen): feine Linien über allen Spuren. */
 .beat-line {

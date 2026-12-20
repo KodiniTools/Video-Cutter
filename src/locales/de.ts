@@ -1391,6 +1391,43 @@ export const de = {
         rejected: 'Dieser Wert ist für den Effekt nicht möglich.',
       },
     },
+    scenes: {
+      title: 'Szenenwechsel',
+      intro:
+        'Findet die Stellen, an denen sich das Bild des markierten Video-Clips stark ändert, z. B. harte Schnitte (ohne KI). Jeder Wechsel liegt genau auf dem ersten Bild der neuen Szene. Übernommen wird erst auf Knopfdruck.',
+      pick: 'Markieren Sie einen Video-Clip.',
+      source: 'Szenenwechsel von: {name}',
+      detect: '🎬 Szenenwechsel finden',
+      detecting: 'Szenenwechsel werden gesucht …',
+      loadingHint:
+        'Jedes Bild wird mit dem vorigen verglichen. Bei langen Videos dauert das einige Minuten; das Ergebnis wird gespeichert.',
+      again: 'Szenenwechsel im markierten Clip finden',
+      sourceGone: 'Der untersuchte Clip ist nicht mehr auf der Timeline.',
+      outdated:
+        'Der Server kennt die Szenenwechsel-Erkennung noch nicht. Bitte später erneut versuchen.',
+      sensitivity: 'Empfindlichkeit (%)',
+      sensitivityHint: 'Höher findet auch weichere Wechsel, niedriger nur deutliche Schnitte.',
+      result: '{n} Szenenwechsel im Clip',
+      fpsMismatch:
+        'Das Video hat {video} Bilder/s, das Projekt {project}. Die Wechsel können um ein Bild daneben liegen. Für genaue Schnitte die Bildrate des Projekts auf die des Videos stellen.',
+      prev: 'Vorheriger',
+      next: 'Nächster',
+      position: '{i} / {n}',
+      navHint:
+        'Springt mit dem Abspielkopf auf das erste Bild der neuen Szene. „Teilen“ schneidet dort genau zwischen zwei Bildern.',
+      applyTitle: 'Übernehmen',
+      applyMarkers: 'Marker an die Szenenwechsel setzen',
+      markersAdded: '{n} Szenen-Marker gesetzt.',
+      markersNone: 'Kein neuer Marker: An allen Stellen liegt schon einer.',
+      removeMarkers: 'Szenen-Marker entfernen ({n})',
+      markersRemoved: '{n} Szenen-Marker entfernt.',
+      split: 'Clip an jedem Szenenwechsel teilen',
+      splitTitle:
+        'Teilt den Clip samt verknüpftem Ton an jedem Wechsel, z. B. um Szenen zu löschen oder zu tauschen. Szenen-Marker zählen nicht als Kapitel.',
+      splitDone: '{n} Schnitte gesetzt.',
+      splitNone: 'Kein Wechsel liegt mehr in einem Stück des Clips.',
+      clear: 'Ergebnis ausblenden',
+    },
     beats: {
       title: 'Takt der Musik',
       intro:

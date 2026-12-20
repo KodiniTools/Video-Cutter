@@ -5,6 +5,7 @@ import AiInspector from '@/components/timeline/AiInspector.vue'
 import AudioFolder from '@/components/timeline/AudioFolder.vue'
 import SnapshotFolder from '@/components/timeline/SnapshotFolder.vue'
 import BeatPanel from '@/components/timeline/BeatPanel.vue'
+import ScenePanel from '@/components/timeline/ScenePanel.vue'
 import ClipInspector from '@/components/timeline/ClipInspector.vue'
 import ClipNudge from '@/components/timeline/ClipNudge.vue'
 import ExportDialog from '@/components/timeline/ExportDialog.vue'
@@ -110,6 +111,7 @@ function openProjects(): void {
         <TextInspector />
         <GraphicInspector />
         <BeatPanel />
+        <ScenePanel />
         <AiInspector />
       </div>
       <div class="stage">

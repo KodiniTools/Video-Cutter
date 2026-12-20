@@ -138,6 +138,7 @@ function parseMarker(v: unknown): Marker {
   // Ein unbekannter oder kaputter Effekt fällt still weg (der Marker bleibt).
   if (isMarkerEffect(v.effect)) marker.effect = { ...v.effect }
   if (v.beat === true) marker.beat = true
+  if (v.scene === true) marker.scene = true
   return marker
 }
 

@@ -330,7 +330,8 @@ export const MAX_MARKER_LABEL = 60
 /**
  * Liest die Marker (für Kapitel) nachsichtig: Sie beeinflussen das Bild
  * nicht, darum fällt Ungültiges still weg, statt das ganze Dokument
- * abzulehnen. Takt-Marker (`beat: true`) zählen nicht als Kapitel.
+ * abzulehnen. Takt-Marker (`beat: true`) und Szenen-Marker (`scene: true`)
+ * zählen nicht als Kapitel.
  */
 export function parseMarkers(raw: unknown): DocMarker[] {
   if (!Array.isArray(raw)) return []
@@ -339,6 +340,8 @@ export function parseMarkers(raw: unknown): DocMarker[] {
     if (!isObject(m) || !isTime(m.at) || byTime.has(m.at)) continue
     // Takt-Marker (vom Takt der Musik gesetzt) sind keine Kapitel.
     if (m.beat === true) continue
+    // Szenen-Marker (vom Szenenwechsel gesetzt) ebenso wenig.
+    if (m.scene === true) continue
     const label = typeof m.label === 'string' ? m.label : ''
     // Steuerzeichen und Zeilenumbrüche haben in einem Kapitelnamen nichts verloren.
     const clean = label

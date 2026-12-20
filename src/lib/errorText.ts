@@ -217,6 +217,7 @@ export const ERROR_TEXT_EN: Readonly<Record<string, string>> = {
   'Video nicht gefunden.': 'Video not found.',
   'Noch nicht vorhanden.': 'Not available yet.',
   'Der Takt konnte nicht erkannt werden.': 'The beat could not be detected.',
+  'Die Szenenwechsel konnten nicht erkannt werden.': 'The scene changes could not be detected.',
   'Die Gesichter konnten nicht erkannt werden.': 'The faces could not be detected.',
   'Gesichts-Kaskade ist ungültig.': 'The face cascade is invalid.',
   'Ein verwendetes Video liegt nicht mehr auf dem Server. Bitte erneut hochladen.':

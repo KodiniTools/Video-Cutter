@@ -1371,6 +1371,42 @@ export const en = {
         rejected: 'This value is not possible for the effect.',
       },
     },
+    scenes: {
+      title: 'Scene changes',
+      intro:
+        'Finds the places where the picture of the selected video clip changes strongly, e.g. hard cuts (no AI). Each change sits exactly on the first frame of the new scene. Nothing changes until you apply it.',
+      pick: 'Select a video clip.',
+      source: 'Scene changes of: {name}',
+      detect: '🎬 Find scene changes',
+      detecting: 'Looking for scene changes …',
+      loadingHint:
+        'Every frame is compared with the previous one. Long videos take a few minutes; the result is kept.',
+      again: 'Find scene changes in the selected clip',
+      sourceGone: 'The analysed clip is no longer on the timeline.',
+      outdated: 'The server does not support scene detection yet. Please try again later.',
+      sensitivity: 'Sensitivity (%)',
+      sensitivityHint: 'Higher also finds softer changes, lower only clear cuts.',
+      result: '{n} scene changes in the clip',
+      fpsMismatch:
+        'The video has {video} fps, the project {project}. Changes may be off by one frame. For exact cuts, set the project frame rate to the video’s.',
+      prev: 'Previous',
+      next: 'Next',
+      position: '{i} / {n}',
+      navHint:
+        'Moves the playhead to the first frame of the new scene. “Split” cuts there exactly between two frames.',
+      applyTitle: 'Apply',
+      applyMarkers: 'Add markers at scene changes',
+      markersAdded: '{n} scene markers added.',
+      markersNone: 'No new marker: every position already has one.',
+      removeMarkers: 'Remove scene markers ({n})',
+      markersRemoved: '{n} scene markers removed.',
+      split: 'Split clip at every scene change',
+      splitTitle:
+        'Splits the clip and its linked audio at every change, e.g. to delete or reorder scenes. Scene markers do not count as chapters.',
+      splitDone: '{n} cuts made.',
+      splitNone: 'No change lies inside a piece of the clip anymore.',
+      clear: 'Hide result',
+    },
     beats: {
       title: 'Music beat',
       intro:

@@ -13,6 +13,7 @@ import { isMediaId, mediaStore, mediaView, StorageFullError } from '../lib/media
 import { derivedStore, type DerivedPart } from '../lib/derived'
 import { beatStore } from '../lib/beats'
 import { faceStore } from '../lib/faceTrack'
+import { sceneStore } from '../lib/scenes'
 
 /**
  * Video-Bibliothek: Videos werden EINMAL hochgeladen und dann per ID zum
@@ -103,6 +104,8 @@ export function displayName(original: string): string {
 
 /** So lange wartet eine Anfrage auf die Gesichtserkennung, bevor sie 202 meldet. */
 const FACES_WAIT_MS = 20_000
+/** So lange wartet eine Anfrage auf die Szenenwechsel, bevor sie 202 meldet. */
+const SCENES_WAIT_MS = 20_000
 
 export const mediaRouter = Router()
 
@@ -321,6 +324,37 @@ mediaRouter.get(
     } catch (err) {
       console.error(`Gesichter für ${req.params.id} fehlgeschlagen:`, err)
       res.status(500).json({ error: 'Die Gesichter konnten nicht erkannt werden.' })
+      return
+    }
+    if (!result) {
+      res.status(404).json({ error: 'Video nicht gefunden.' })
+      return
+    }
+    if (result === 'working') {
+      res.set('Cache-Control', 'no-store')
+      res.status(202).json({ working: true })
+      return
+    }
+    res.set('Cache-Control', 'private, max-age=3600')
+    res.json(result)
+  }),
+)
+
+/**
+ * GET /api/media/:id/scenes -> { duration, fps, cuts: [{ t, score }] }
+ * Szenenwechsel (ohne KI): jedes Bild mit dem vorigen verglichen. Wird beim
+ * ersten Abruf berechnet und gespeichert. Dauert es länger, antwortet der
+ * Server mit 202 `{ working: true }`; der Browser fragt dann erneut.
+ */
+mediaRouter.get(
+  '/media/:id/scenes',
+  asyncHandler(async (req, res) => {
+    let result
+    try {
+      result = await sceneStore.get(req.params.id, SCENES_WAIT_MS)
+    } catch (err) {
+      console.error(`Szenenwechsel für ${req.params.id} fehlgeschlagen:`, err)
+      res.status(500).json({ error: 'Die Szenenwechsel konnten nicht erkannt werden.' })
       return
     }
     if (!result) {
