@@ -2,6 +2,8 @@ import { defineStore } from 'pinia'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { neighbourMarker } from '@/timeline/markers'
 import { inheritedKaraoke } from '@/timeline/karaoke'
+import { applyClipDefault } from '@/timeline/clipDefault'
+import { useClipDefaultStore } from './clipDefault'
 import {
   addMarker as addMarkerOp,
   bindClipsToMarker as bindClipsToMarkerOp,
@@ -492,12 +494,26 @@ export const useTimelineStore = defineStore('timeline', () => {
   const setClipGain = (clipId: string, gain: number) => apply((d) => setClipGainOp(d, clipId, gain))
 
   /**
+   * Neu eingefügte Videos bekommen den gespeicherten Video-Standard (im selben
+   * Verlaufsschritt wie das Einfügen).
+   */
+  function withClipDefault(before: TimelineDoc, result: OpResult): OpResult {
+    const def = useClipDefaultStore().value
+    if (!result.ok || !def) return result
+    const old = new Set(before.tracks.flatMap((t) => t.clips.map((c) => c.id)))
+    const added = new Set(
+      result.doc.tracks.flatMap((t) => t.clips.map((c) => c.id)).filter((id) => !old.has(id)),
+    )
+    return { ok: true, doc: applyClipDefault(result.doc, def, added).doc }
+  }
+
+  /**
    * Video aus der Medienliste ans Ende der Timeline legen (ein Verlaufsschritt)
    * und die neuen Clips markieren.
    */
   function appendMedia(assetId: string): boolean {
     const before = new Set(doc.value.tracks.flatMap((t) => t.clips.map((c) => c.id)))
-    if (!apply((d) => appendMediaOp(d, assetId))) return false
+    if (!apply((d) => withClipDefault(d, appendMediaOp(d, assetId)))) return false
     selection.value = doc.value.tracks
       .flatMap((t) => t.clips.map((c) => c.id))
       .filter((id) => !before.has(id))
@@ -528,7 +544,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     const at = playhead.value
     const before = new Set(doc.value.tracks.flatMap((t) => t.clips.map((c) => c.id)))
     const prefer = activeTarget.value
-    if (!apply((d) => insertMediaAtOp(d, assetId, at, { prefer }))) return false
+    if (!apply((d) => withClipDefault(d, insertMediaAtOp(d, assetId, at, { prefer })))) return false
     const added = doc.value.tracks.flatMap((t): Clip[] => t.clips).filter((c) => !before.has(c.id))
     selection.value = added.map((c) => c.id)
     // Auf das erste Bild ab dem Ende (nicht davor), sonst überlappte das
