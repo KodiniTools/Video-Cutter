@@ -160,6 +160,37 @@ export function setMarkerEffect(
   return ok({ ...doc, markers })
 }
 
+/**
+ * Stärke der Effekte mehrerer Marker auf einmal setzen (z. B. aller
+ * Takt-Marker). Marker ohne Effekt und solche, die `pick` nicht wählt,
+ * bleiben, wie sie sind; die Stärke wird auf 0,05–1 begrenzt.
+ */
+export function setMarkerEffectsIntensity(
+  doc: TimelineDoc,
+  intensity: number,
+  pick: (m: Marker) => boolean = () => true,
+): OpResult {
+  if (!Number.isFinite(intensity)) return fail('invalid-time')
+  const level = Math.round(Math.min(1, Math.max(MIN_EFFECT_INTENSITY, intensity)) * 1000) / 1000
+  let changed = false
+  const markers = doc.markers.map((m) => {
+    if (!m.effect || !pick(m) || m.effect.intensity === level) return m
+    changed = true
+    return { ...m, effect: { ...m.effect, intensity: level } }
+  })
+  return ok(changed ? { ...doc, markers } : doc)
+}
+
+/** Mittlere Stärke der Effekte, die `pick` wählt; `null` = keiner hat einen Effekt. */
+export function markerEffectsIntensity(
+  doc: TimelineDoc,
+  pick: (m: Marker) => boolean = () => true,
+): number | null {
+  const levels = doc.markers.filter((m) => m.effect && pick(m)).map((m) => m.effect!.intensity)
+  if (levels.length === 0) return null
+  return Math.round((levels.reduce((a, b) => a + b, 0) / levels.length) * 100) / 100
+}
+
 /** Marker löschen; seine Clips bleiben liegen und sind danach nicht mehr gebunden. */
 export function removeMarker(doc: TimelineDoc, markerId: string): OpResult {
   if (!doc.markers.some((m) => m.id === markerId)) return fail('marker-not-found')

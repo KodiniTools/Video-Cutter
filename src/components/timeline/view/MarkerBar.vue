@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import MarkerEffect from '../MarkerEffect.vue'
+import RangeSpinner from '../RangeSpinner.vue'
 import { getImageAsset } from '@/lib/imageAssets'
 import { formatTimeMs } from '@/lib/timeFormat'
 import { useTimelineStore } from '@/stores/timeline'
@@ -16,7 +17,9 @@ import { chapterList } from '@/timeline/markers'
 import {
   findClip,
   markerClipIds,
+  markerEffectsIntensity,
   MAX_MARKER_LABEL,
+  MIN_EFFECT_INTENSITY,
   secondsToTime,
   timeToSeconds,
   type Clip,
@@ -62,6 +65,26 @@ function renameMarker(event: Event): void {
   const m = selectedMarker.value
   if (m) run(() => store.updateMarker(m.id, { label: (event.target as HTMLInputElement).value }))
 }
+
+/** Effekte aller Marker: Stärke auf einmal setzen (ein Verlaufsschritt je Zug). */
+const effectCount = computed(() => store.doc.markers.filter((m) => m.effect).length)
+const allIntensity = computed(() => markerEffectsIntensity(store.doc) ?? 1)
+let slidingAll = false
+function onAllIntensity(e: Event): void {
+  const v = Number((e.target as HTMLInputElement).value)
+  if (!Number.isFinite(v)) return
+  if (!slidingAll) {
+    store.beginGesture()
+    slidingAll = true
+  }
+  store.setMarkerEffectsIntensity(v)
+}
+function endAllIntensity(): void {
+  if (!slidingAll) return
+  slidingAll = false
+  store.endGesture()
+}
+onBeforeUnmount(endAllIntensity)
 
 /** Clips am angeklickten Marker (wie die Elemente eines Beat-Drop-Markers im Visualizer). */
 const markerElements = computed(() => {
@@ -282,6 +305,28 @@ watch(
     </template>
     <span v-else class="marker-hint">{{ t('timeline.marker.selectHint') }}</span>
     <span class="spacer"></span>
+    <label
+      v-if="effectCount >= 2"
+      class="all-intensity"
+      data-testid="marker-effects-all"
+      :title="t('timeline.marker.effect.allIntensityTitle')"
+    >
+      <span class="marker-hint">{{
+        t('timeline.marker.effect.allIntensity', { n: effectCount })
+      }}</span>
+      <RangeSpinner
+        :min="MIN_EFFECT_INTENSITY"
+        max="1"
+        step="0.05"
+        :scale="100"
+        :value="allIntensity"
+        :reset="1"
+        data-testid="marker-effects-intensity"
+        @input="onAllIntensity"
+        @change="endAllIntensity"
+      />
+      <span class="marker-hint">%</span>
+    </label>
     <span v-if="copyNote" class="marker-hint" role="status">{{ copyNote }}</span>
     <button
       type="button"
@@ -296,3 +341,10 @@ watch(
 </template>
 
 <style scoped src="./timelineBars.css"></style>
+<style scoped>
+.all-intensity {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ds-space-2);
+}
+</style>

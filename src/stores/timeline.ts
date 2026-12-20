@@ -43,6 +43,7 @@ import {
   type ClipCopy,
   removeMarker as removeMarkerOp,
   setMarkerEffect as setMarkerEffectOp,
+  setMarkerEffectsIntensity as setMarkerEffectsIntensityOp,
   removeEmptyTracks as removeEmptyTracksOp,
   removeTrack as removeTrackOp,
   setClipColor as setClipColorOp,
@@ -86,6 +87,7 @@ import {
   type OpResult,
   type OverlayClip,
   type SettingsPatch,
+  type Marker,
   type MarkerEffect,
   type Time,
   type TimelineDoc,
@@ -961,6 +963,9 @@ export const useTimelineStore = defineStore('timeline', () => {
   const unbindClip = (clipId: string) => apply((d) => unbindClipOp(d, clipId))
   const setMarkerEffect = (markerId: string, patch: Partial<MarkerEffect> | null) =>
     apply((d) => setMarkerEffectOp(d, markerId, patch))
+  /** Stärke der Effekte aller (bzw. der von `pick` gewählten) Marker. */
+  const setMarkerEffectsIntensity = (intensity: number, pick?: (m: Marker) => boolean) =>
+    apply((d) => setMarkerEffectsIntensityOp(d, intensity, pick))
 
   /**
    * Element am Marker anlegen: Abspielkopf auf den Marker, `add` legt den Clip
@@ -1124,6 +1129,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     bindSelectionToMarker,
     unbindClip,
     setMarkerEffect,
+    setMarkerEffectsIntensity,
     addAtMarker,
     jumpToMarker,
     snapGuides,

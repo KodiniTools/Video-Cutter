@@ -27,6 +27,7 @@ import {
   validateDoc,
   type Clip,
   type Marker,
+  type MarkerEffect,
   type MarkerEffectKind,
   type TrackKind,
   type OpError,
@@ -116,7 +117,7 @@ export type BeatResult<T> = { ok: true; doc: TimelineDoc; info: T } | { ok: fals
 export function addBeatMarkers(
   doc: TimelineDoc,
   times: readonly Time[],
-  opts: { effect?: MarkerEffectKind | null; ids?: () => string } = {},
+  opts: { effect?: MarkerEffectKind | null; intensity?: number; ids?: () => string } = {},
 ): BeatResult<{ added: number; dropped: number }> {
   let next = doc
   let added = 0
@@ -134,7 +135,9 @@ export function addBeatMarkers(
     if (opts.effect) {
       const marker = next.markers.find((m) => m.at === at)
       if (marker) {
-        const e = setMarkerEffect(next, marker.id, { kind: opts.effect })
+        const patch: Partial<MarkerEffect> = { kind: opts.effect }
+        if (opts.intensity !== undefined) patch.intensity = opts.intensity
+        const e = setMarkerEffect(next, marker.id, patch)
         if (!e.ok) return e
         next = e.doc
       }

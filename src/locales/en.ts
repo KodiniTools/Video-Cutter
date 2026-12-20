@@ -1396,6 +1396,9 @@ export const en = {
         },
         color: 'Colour',
         intensity: 'Strength',
+        allIntensity: 'Strength of all effects ({n} markers)',
+        allIntensityTitle:
+          'Sets the effect strength on all markers at once. Single markers can be set differently afterwards.',
         duration: 'Duration',
         rate: 'Flashes',
         perSecond: 'per s',
@@ -1465,6 +1468,10 @@ export const en = {
       points: '{n} grid points in the clip',
       show: 'Show the grid on the timeline and snap to it',
       markersTitle: 'Markers',
+      intensity: 'Effect strength',
+      intensityHint:
+        'Changes the effect on all {n} beat markers with an effect at once and applies to new ones.',
+      intensityNew: 'Applies to the beat markers you set now.',
       effect: 'Drop effect',
       noEffect: 'no effect',
       applyMarkers: 'Put markers on the beat',
