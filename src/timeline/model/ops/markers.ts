@@ -38,7 +38,7 @@ const sortMarkers = (markers: Marker[]): Marker[] =>
  */
 export function addMarker(
   doc: TimelineDoc,
-  marker: { id?: string; at: Time; label?: string; beat?: boolean },
+  marker: { id?: string; at: Time; label?: string; beat?: boolean; scene?: boolean },
 ): OpResult {
   if (!isTime(marker.at)) return fail('invalid-time')
   if (doc.markers.some((m) => m.at === marker.at)) return ok(doc)
@@ -47,6 +47,7 @@ export function addMarker(
   if (hasId(doc, id)) return fail('duplicate-id')
   const added: Marker = { id, at: marker.at, label: markerLabel(marker.label) }
   if (marker.beat) added.beat = true
+  if (marker.scene) added.scene = true
   const markers = sortMarkers([...doc.markers, added])
   return ok({ ...doc, markers })
 }
@@ -153,6 +154,7 @@ export function setMarkerEffect(
     const next: Marker = { id: m.id, at: m.at, label: m.label }
     if (effect) next.effect = effect
     if (m.beat) next.beat = true
+    if (m.scene) next.scene = true
     return next
   })
   return ok({ ...doc, markers })

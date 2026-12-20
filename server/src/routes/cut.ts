@@ -153,6 +153,7 @@ export const SERVER_FEATURES = [
   'timelineMarkerEffects',
   'timelineFilmLooks',
   'beatDetection',
+  'sceneDetection',
   'timelineQuality',
   'mediaImages',
   'projectRename',

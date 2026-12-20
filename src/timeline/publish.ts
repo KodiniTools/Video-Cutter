@@ -70,11 +70,11 @@ export interface ChapterMarkerResult {
 
 /**
  * Bisherige Kapitel-Marker, die beim Ersetzen weichen dürfen: keine
- * Takt-Marker, kein Drop-Effekt, keine daran gebundenen Clips.
+ * Takt- oder Szenen-Marker, kein Drop-Effekt, keine daran gebundenen Clips.
  */
 export function replaceableChapterMarkers(doc: TimelineDoc): string[] {
   return doc.markers
-    .filter((m) => !m.beat && !m.effect && markerClipIds(doc, m.id).length === 0)
+    .filter((m) => !m.beat && !m.scene && !m.effect && markerClipIds(doc, m.id).length === 0)
     .map((m) => m.id)
 }
 
@@ -82,7 +82,7 @@ export function replaceableChapterMarkers(doc: TimelineDoc): string[] {
  * Kapitel als Marker setzen (aufs Bildraster gerundet). `replace` entfernt
  * vorher die bisherigen Kapitel-Marker ohne Effekt und gebundene Clips. Liegt
  * an der Stelle schon ein Marker, bekommt er den Kapitelnamen; ist es ein
- * Takt-Marker, rückt das Kapitel ein Bild weiter, damit es als Kapitel zählt.
+ * Takt- oder Szenen-Marker, rückt das Kapitel ein Bild weiter, damit es als Kapitel zählt.
  */
 export function applyChapterMarkers(
   doc: TimelineDoc,
@@ -106,7 +106,7 @@ export function applyChapterMarkers(
   for (const c of chapters) {
     let at = snapToFrame(secondsToTime(Math.max(0, c.at)), fps)
     let existing = next.markers.find((m) => m.at === at)
-    while (existing?.beat) {
+    while (existing?.beat || existing?.scene) {
       at += frame
       existing = next.markers.find((m) => m.at === at)
     }

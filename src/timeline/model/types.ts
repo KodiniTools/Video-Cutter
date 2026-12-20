@@ -313,6 +313,11 @@ export interface Marker {
    * aber nicht als Kapitel und lässt sich gesammelt wieder entfernen.
    */
   beat?: true
+  /**
+   * Vom Szenenwechsel gesetzt (Feld „Szenenwechsel“): liegt auf dem ersten Bild
+   * der neuen Szene, zählt nicht als Kapitel und lässt sich gesammelt entfernen.
+   */
+  scene?: true
 }
 
 export interface TimelineDoc {
