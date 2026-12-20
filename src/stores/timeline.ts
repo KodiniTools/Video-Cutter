@@ -42,6 +42,7 @@ import {
   pasteClips as pasteClipsOp,
   type ClipCopy,
   removeMarker as removeMarkerOp,
+  removeMarkers as removeMarkersOp,
   setMarkerEffect as setMarkerEffectOp,
   setMarkerEffectsIntensity as setMarkerEffectsIntensityOp,
   removeEmptyTracks as removeEmptyTracksOp,
@@ -944,6 +945,8 @@ export const useTimelineStore = defineStore('timeline', () => {
   const updateMarker = (markerId: string, patch: { at?: Time; label?: string }) =>
     apply((d) => updateMarkerOp(d, markerId, patch))
   const removeMarker = (markerId: string) => apply((d) => removeMarkerOp(d, markerId))
+  /** Alle (bzw. die von `pick` gewählten) Marker löschen – ein Verlaufsschritt. */
+  const removeMarkers = (pick?: (m: Marker) => boolean) => apply((d) => removeMarkersOp(d, pick))
 
   /** Marker beim Ziehen versetzen: aufs Bildraster, dann einrasten (wenn an). */
   function dragMarkerTo(markerId: string, time: Time): boolean {
@@ -1125,6 +1128,7 @@ export const useTimelineStore = defineStore('timeline', () => {
     addMarkerAtPlayhead,
     updateMarker,
     removeMarker,
+    removeMarkers,
     dragMarkerTo,
     bindSelectionToMarker,
     unbindClip,

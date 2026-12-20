@@ -198,6 +198,25 @@ export function removeMarker(doc: TimelineDoc, markerId: string): OpResult {
   return ok({ ...unbound, markers: unbound.markers.filter((m) => m.id !== markerId) })
 }
 
+/**
+ * Mehrere Marker auf einmal löschen (alle bzw. die von `pick` gewählten). Ihre
+ * Clips bleiben liegen und sind danach nicht mehr gebunden.
+ */
+export function removeMarkers(
+  doc: TimelineDoc,
+  pick: (m: Marker) => boolean = () => true,
+): OpResult {
+  const gone = new Set(doc.markers.filter(pick).map((m) => m.id))
+  if (gone.size === 0) return ok(doc)
+  const bound = doc.tracks.flatMap((t) =>
+    (t.clips as Clip[])
+      .filter((c) => c.marker !== undefined && gone.has(c.marker))
+      .map((c) => c.id),
+  )
+  const unbound = setClipMarker(doc, bound, undefined)
+  return ok({ ...unbound, markers: unbound.markers.filter((m) => !gone.has(m.id)) })
+}
+
 /** IDs der an den Marker gebundenen Clips (Reihenfolge der Spuren). */
 export function markerClipIds(doc: TimelineDoc, markerId: string): string[] {
   return doc.tracks

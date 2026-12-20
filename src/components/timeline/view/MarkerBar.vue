@@ -86,6 +86,15 @@ function endAllIntensity(): void {
 }
 onBeforeUnmount(endAllIntensity)
 
+/** Alle Marker auf einmal löschen (Rückgängig holt sie zurück). */
+function removeAllMarkers(): void {
+  const n = store.doc.markers.length
+  if (n === 0) return
+  selectedMarkerId.value = null
+  // Die Marker-Zeile verschwindet ohne Marker: Meldung in der Werkzeugleiste.
+  if (store.removeMarkers()) props.commands.setHint(t('timeline.marker.removedAll', { n }))
+}
+
 /** Clips am angeklickten Marker (wie die Elemente eines Beat-Drop-Markers im Visualizer). */
 const markerElements = computed(() => {
   const m = selectedMarker.value
@@ -328,6 +337,16 @@ watch(
       <span class="marker-hint">%</span>
     </label>
     <span v-if="copyNote" class="marker-hint" role="status">{{ copyNote }}</span>
+    <button
+      v-if="store.doc.markers.length > 0"
+      type="button"
+      class="tool wide"
+      data-testid="timeline-markers-clear"
+      :title="t('timeline.marker.removeAllTitle')"
+      @click="removeAllMarkers"
+    >
+      {{ t('timeline.marker.removeAll', { n: store.doc.markers.length }) }}
+    </button>
     <button
       type="button"
       class="tool wide"
