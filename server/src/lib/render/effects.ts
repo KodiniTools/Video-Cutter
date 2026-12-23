@@ -314,6 +314,22 @@ export function markerEffectFilters(
 /** Höchstens so viele Zeitfenster je zusammengefasstem Filter (Länge des Ausdrucks). */
 export const MAX_ENABLE_TERMS = 150
 
+/** Höchstens so viele Summanden in einer Klammer des enable-Ausdrucks. */
+export const ENABLE_GROUP_TERMS = 50
+
+/**
+ * Summe der Zeitfenster, in Klammern zu je `ENABLE_GROUP_TERMS` gruppiert:
+ * FFmpeg 8 lehnt eine flache Kette ab etwa 100 Summanden ab (gemessen mit
+ * 8.1: 99 geht, 100 nicht; 6.1 nimmt auch 300), gruppiert geht es.
+ */
+export function sumExpr(terms: readonly string[]): string {
+  if (terms.length <= ENABLE_GROUP_TERMS) return terms.join('+')
+  const groups: string[] = []
+  for (let i = 0; i < terms.length; i += ENABLE_GROUP_TERMS)
+    groups.push(`(${terms.slice(i, i + ENABLE_GROUP_TERMS).join('+')})`)
+  return groups.join('+')
+}
+
 /**
  * Fasst gleiche Filter mit verschiedenen Zeitfenstern zu einem zusammen
  * (`enable='a+b+…'`). Mit Effekten an hunderten Takt-Markern stünden sonst
@@ -346,7 +362,7 @@ export function mergeEnables(filters: readonly string[]): string[] {
     }
     const terms = groups.get(o.head) ?? []
     for (let i = 0; i < terms.length; i += MAX_ENABLE_TERMS)
-      out.push(`${o.head}:enable='${terms.slice(i, i + MAX_ENABLE_TERMS).join('+')}'`)
+      out.push(`${o.head}:enable='${sumExpr(terms.slice(i, i + MAX_ENABLE_TERMS))}'`)
   }
   return out
 }

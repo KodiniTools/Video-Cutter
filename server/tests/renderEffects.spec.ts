@@ -18,8 +18,10 @@ import {
   effectEnvelope,
   markerEffectFilters,
   markerEffectLayers,
+  ENABLE_GROUP_TERMS,
   MAX_ENABLE_TERMS,
   mergeEnables,
+  sumExpr,
   noise3,
 } from '../src/lib/render/effects'
 
@@ -335,6 +337,15 @@ describe('Effekte an hunderten Takt-Markern', () => {
     const merged = mergeEnables(many)
     expect(merged).toHaveLength(2)
     expect(merged[1]).toBe(`a=1:enable='t${MAX_ENABLE_TERMS}'`)
+  })
+
+  it('gruppiert lange enable-Summen in Klammern (FFmpeg 8 lehnt flache Ketten ab 100 ab)', () => {
+    expect(sumExpr(['a', 'b'])).toBe('a+b')
+    const terms = Array.from({ length: ENABLE_GROUP_TERMS * 2 + 1 }, (_, i) => `t${i}`)
+    const expr = sumExpr(terms)
+    expect(expr.startsWith('(t0+')).toBe(true)
+    expect(expr.split('(')).toHaveLength(4)
+    expect(expr.replace(/[()]/g, '')).toBe(terms.join('+'))
   })
 
   it('braucht für 743 Blitze nur wenige Filter statt tausender', () => {

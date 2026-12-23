@@ -2,6 +2,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import cors from 'cors'
 import helmet from 'helmet'
 import { mkdir } from 'node:fs/promises'
+import path from 'node:path'
 import { MulterError } from 'multer'
 import { config } from './config'
 import { cutRouter, SERVER_FEATURES } from './routes/cut'
@@ -67,6 +68,16 @@ async function bootstrap(): Promise<void> {
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', 1) // hinter Nginx
+
+  // Windows-Anwendung: Oberfläche aus STATIC_DIR, vor helmet(), dessen
+  // Content-Security-Policy die Vorschau (blob:) und Inline-Stile sperren würde.
+  if (config.staticDir) {
+    const root = path.resolve(config.staticDir)
+    app.use(express.static(root, { index: 'index.html' }))
+    // Verlauf des Routers (/, /classic …): unbekannte Seiten bekommen index.html.
+    app.get(/^(?!\/api(\/|$)).*/, (_req, res) => res.sendFile(path.join(root, 'index.html')))
+    console.log(`Oberfläche: ${root}`)
+  }
 
   app.use(helmet())
   app.use(
@@ -183,6 +194,16 @@ async function bootstrap(): Promise<void> {
 
   process.on('SIGTERM', () => shutdown('SIGTERM'))
   process.on('SIGINT', () => shutdown('SIGINT'))
+  // Windows kennt kein SIGTERM: Die Windows-Anwendung (Electron) bittet per
+  // Nachricht um ein sauberes Herunterfahren.
+  const parentPort = (
+    process as NodeJS.Process & {
+      parentPort?: { on(event: 'message', cb: (e: { data: unknown }) => void): void }
+    }
+  ).parentPort
+  parentPort?.on('message', (e) => {
+    if (e.data === 'shutdown') shutdown('shutdown')
+  })
 }
 
 bootstrap().catch((err) => {
