@@ -71,22 +71,40 @@ gespeicherte Projekte bleiben.
 
 ## Einstellungen und KI
 
-Die Datei `%APPDATA%\Video Cutter\.env` (von Hand anlegen) nimmt dieselben
-Variablen wie die `.env` des Servers, zum Beispiel:
+**API-Schlüssel:** Datei `%APPDATA%\Video Cutter\.env` anlegen (in PowerShell:
+`notepad "$env:APPDATA\Video Cutter\.env"`), nur diese Zeilen:
 
 ```ini
 ANTHROPIC_API_KEY=sk-ant-...
 GEMINI_API_KEY=...
-WHISPER_CLI=C:\whisper\whisper-cli.exe
-WHISPER_MODEL=C:\whisper\ggml-large-v3-turbo.bin
+ELEVENLABS_API_KEY=sk_...
 ```
 
-- Claude-Funktionen (Schnittvorschläge, Texte, Kapitel) brauchen `ANTHROPIC_API_KEY`.
-- KI-Bilder und -Videos brauchen `GEMINI_API_KEY`.
-- Transkription und Untertitel brauchen whisper.cpp (`whisper-cli.exe`) und ein
-  GGML-Modell; ohne bleiben diese Knöpfe aus.
+Keine Zeilen von der VPS-`.env` übernehmen (`PORT`, `HOST`, `ALLOWED_ORIGINS`,
+`TMP_DIR` …): Die Datei überschreibt die Einstellungen der Anwendung. Speichert
+der Editor als `.env.txt`, gilt auch die.
 
-Nach einer Änderung das Programm neu starten.
+- Claude-Funktionen (Schnittvorschläge, Texte, Kapitel) brauchen `ANTHROPIC_API_KEY`.
+- KI-Bilder und -Videos brauchen `GEMINI_API_KEY`, der Sprecher `ELEVENLABS_API_KEY`.
+
+**Untertitel und Transkription (whisper.cpp), einmalig:**
+
+```powershell
+cd Video-Cutter\desktop
+npm run whisper
+```
+
+Lädt `whisper-cli.exe` (neueste Version von github.com/ggml-org/whisper.cpp)
+und das Modell `ggml-large-v3-turbo-q5_0.bin` (ca. 550 MB) nach
+`%APPDATA%\Video Cutter\whisper\`. Die Anwendung findet beides dort selbst,
+auch nach einer Neuinstallation; kein neuer Bau nötig. Wer das Modell schon hat
+(z. B. vom VPS: `scp root@<vps>:/opt/whisper.cpp/models/ggml-large-v3-turbo-q5_0.bin
+"$env:APPDATA\Video Cutter\whisper\"`), legt es vorher dorthin, dann wird es
+nicht geladen.
+
+Nach jeder Änderung die Anwendung schließen und neu starten (kein neuer Bau,
+keine Neuinstallation). Prüfen: `http://127.0.0.1:39015/api/health` im Browser
+öffnen, unter `ai` stehen `transcribe` und `claude` auf `true`.
 
 ## Technik
 
@@ -100,6 +118,7 @@ Nach einer Änderung das Programm neu starten.
   Server, kopiert Server-Schriften und die eigenen Schriften aus
   `src/assets/fonts`.
 - `scripts/get-ffmpeg.mjs`: lädt und entpackt FFmpeg.
+- `scripts/get-whisper.mjs`: lädt whisper.cpp und das Modell nach `%APPDATA%\Video Cutter\whisper`.
 
 ## Lizenz von FFmpeg
 

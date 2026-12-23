@@ -16,6 +16,7 @@ const { app, BrowserWindow, dialog, shell, utilityProcess } = require('electron'
 const fs = require('node:fs')
 const net = require('node:net')
 const path = require('node:path')
+const os = require('node:os')
 
 /** Feste Adresse: Einstellungen im Browser-Speicher gelten pro Port. */
 const PREFERRED_PORT = Number(process.env.VIDEO_CUTTER_PORT) || 39015
@@ -33,6 +34,30 @@ function ffmpegPath(name) {
   const bundled = path.join(base, 'ffmpeg', exe)
   // Ohne mitgeliefertes FFmpeg: das aus dem PATH (z. B. beim Entwickeln unter Linux).
   return fs.existsSync(bundled) ? bundled : name
+}
+
+/**
+ * Spracherkennung: whisper.cpp aus %APPDATA%\Video Cutter\whisper (von
+ * `npm run whisper` eingerichtet). Liegt dort nichts, bleibt sie aus; eigene
+ * WHISPER_*-Zeilen in der .env gehen vor.
+ */
+function whisperEnv(userData) {
+  const dir = path.join(userData, 'whisper')
+  const cli = path.join(dir, process.platform === 'win32' ? 'whisper-cli.exe' : 'whisper-cli')
+  if (!fs.existsSync(cli)) return {}
+  let models = []
+  try {
+    models = fs.readdirSync(dir).filter((f) => /^ggml-.*\.bin$/.test(f))
+  } catch {
+    return {}
+  }
+  if (!models.length) return {}
+  const model = models.find((f) => f.includes('large-v3-turbo')) ?? models.sort()[0]
+  return {
+    WHISPER_CLI: cli,
+    WHISPER_MODEL: path.join(dir, model),
+    WHISPER_THREADS: String(Math.max(1, Math.min(8, os.cpus().length - 1))),
+  }
 }
 
 /** Ist der Port frei? */
@@ -60,7 +85,7 @@ function readEnvFile(file) {
   for (const line of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
     const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)\s*$/.exec(line)
     if (!m) continue
-    out[m[1]] = m[2].replace(/^(['"])(.*)\1$/, '$2')
+    out[m[1]] = m[2].trim().replace(/^(['"])(.*)\1$/, '$2')
   }
   return out
 }
@@ -73,7 +98,10 @@ function startServer(port) {
   const userData = app.getPath('userData')
   const workDir = path.join(userData, 'work')
   fs.mkdirSync(workDir, { recursive: true })
-  const envFile = path.join(userData, '.env')
+  // Der Windows-Editor speichert gern als „.env.txt“: die gilt dann auch.
+  const envFile = ['.env', '.env.txt']
+    .map((n) => path.join(userData, n))
+    .find((f) => fs.existsSync(f))
   const env = {
     ...process.env,
     NODE_ENV: 'production',
@@ -90,8 +118,9 @@ function startServer(port) {
     RATE_LIMIT_READ_MAX: '1000000',
     AI_DAILY_PER_BROWSER: '0',
     AI_DAILY_TOTAL: '0',
+    ...whisperEnv(userData),
     // Eigene Werte (API-Schlüssel, Grenzen) gewinnen.
-    ...readEnvFile(envFile),
+    ...(envFile ? readEnvFile(envFile) : {}),
   }
   serverLog = []
   serverProc = utilityProcess.fork(resourcePath('server', 'dist', 'index.js'), [], {
