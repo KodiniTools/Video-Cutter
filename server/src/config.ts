@@ -171,6 +171,12 @@ export const config = {
   /** Bezahlte KI-Aufrufe aller Besucher zusammen pro Tag. 0 = keine Grenze. */
   aiDailyTotal: num('AI_DAILY_TOTAL', 400),
 
+  /**
+   * Fertig gebaute Oberfläche (Ordner mit index.html) mit ausliefern, z. B. in
+   * der Windows-Anwendung (desktop/). Leer = nur die API (VPS: Nginx liefert sie).
+   */
+  staticDir: process.env.STATIC_DIR ?? '',
+
   /** Erlaubte Origins für CORS. */
   allowedOrigins: list('ALLOWED_ORIGINS', [
     'https://kodinitools.com',

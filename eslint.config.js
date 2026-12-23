@@ -8,7 +8,15 @@ import configPrettier from 'eslint-config-prettier'
 // stilistischen Regeln ab, damit sich beide nicht in die Quere kommen.
 export default tseslint.config(
   {
-    ignores: ['**/dist/**', '**/node_modules/**', '**/coverage/**', '**/*.d.ts', 'vite.config.js'],
+    ignores: [
+      '**/dist/**',
+      '**/node_modules/**',
+      '**/coverage/**',
+      '**/*.d.ts',
+      'vite.config.js',
+      'desktop/stage/**',
+      'desktop/release/**',
+    ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
@@ -34,6 +42,11 @@ export default tseslint.config(
       // Interne App-Komponentennamen dürfen einwortig sein (Timeline, App …).
       'vue/multi-word-component-names': 'off',
     },
+  },
+  {
+    // Electron-Hauptprozess der Windows-Anwendung ist CommonJS.
+    files: ['desktop/**/*.cjs'],
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
   },
   {
     // vitest/config wird idiomatisch per Triple-Slash-Referenz typisiert.

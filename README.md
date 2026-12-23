@@ -155,6 +155,11 @@ Musik endet mit dem Video. Erzwingt Re-Encode.
 Backend: optionale Datei `music` (audio/* oder video/*) mit `musicVolume`,
 `musicOriginalVolume` (je 0–1), `musicFade`, `musicLoop`; Feature `music`.
 
+## Windows-Anwendung
+
+Der Ordner `desktop/` baut aus Frontend, Server und FFmpeg ein Windows-Programm
+(Electron, Installer und Zip). Anleitung: [desktop/README.md](desktop/README.md).
+
 ## Deployment auf den VPS
 
 Ein Skript erledigt Git-Sync, Build und das Ausliefern der statischen SPA nach

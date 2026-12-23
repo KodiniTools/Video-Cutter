@@ -1,0 +1,84 @@
+{
+  "name": "video-cutter-desktop",
+  "productName": "Video Cutter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Video Cutter (KodiniTools) als Windows-Anwendung: Oberfläche, Server und FFmpeg in einem Programm.",
+  "author": "KodiniTools",
+  "main": "main.cjs",
+  "scripts": {
+    "ffmpeg": "node scripts/get-ffmpeg.mjs",
+    "prepare-app": "node scripts/prepare.mjs",
+    "start": "electron .",
+    "dist": "node scripts/prepare.mjs && electron-builder --win",
+    "dist:dir": "node scripts/prepare.mjs && electron-builder --win --dir"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.1"
+  },
+  "build": {
+    "appId": "com.kodinitools.videocutter",
+    "productName": "Video Cutter",
+    "artifactName": "Video-Cutter-${version}-${arch}.${ext}",
+    "directories": {
+      "output": "release",
+      "buildResources": "build-resources"
+    },
+    "files": [
+      "main.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "stage/server",
+        "to": "server",
+        "filter": [
+          "**/*",
+          "!node_modules/**/*"
+        ]
+      },
+      {
+        "from": "stage/server/node_modules",
+        "to": "server/node_modules",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "stage/web",
+        "to": "web"
+      },
+      {
+        "from": "ffmpeg",
+        "to": "ffmpeg"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "Video Cutter",
+      "artifactName": "Video-Cutter-Setup-${version}.${ext}"
+    },
+    "publish": null
+  }
+}
