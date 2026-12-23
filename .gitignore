@@ -5,6 +5,8 @@ dist
 coverage
 
 .env
+.env.*
+!.env.example
 *.log
 
 # TypeScript-/Vite-Build-Artefakte (aus `vue-tsc -b`)

@@ -27,6 +27,18 @@ cd server && npm install && npm run dev   # startet auf :9015
 
 > Node 18+ empfohlen. `pnpm` funktioniert genauso (Skripte identisch).
 
+### Schutz vor API-Schlüsseln im Repository
+
+`npm install` schaltet einen Git-Hook ein (`.githooks/pre-commit`,
+Prüfung in `scripts/check-secrets.mjs`). Er bricht jeden Commit ab, der eine
+`.env`-Datei enthält (auch nach `git add -f .env`) oder in neuen Zeilen nach
+einem echten Schlüssel aussieht (Anthropic, Gemini, ElevenLabs, OpenAI,
+GitHub, private Schlüssel). Vorlagen wie `.env.example` sind erlaubt.
+
+- Von Hand einschalten (ohne `npm install`): `git config core.hooksPath .githooks`
+- Prüfen, ob er aktiv ist: `git config core.hooksPath` zeigt `.githooks`
+- Datei aus dem Commit nehmen: `git restore --staged <Datei>`
+
 ## Design-System, Navigation und Footer
 
 Der Video Cutter nutzt dasselbe Design-System wie der

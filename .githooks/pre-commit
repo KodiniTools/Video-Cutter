@@ -1,0 +1,3 @@
+#!/bin/sh
+# Weist Commits mit .env-Dateien oder API-Schlüsseln ab (scripts/check-secrets.mjs).
+exec node "$(git rev-parse --show-toplevel)/scripts/check-secrets.mjs"
