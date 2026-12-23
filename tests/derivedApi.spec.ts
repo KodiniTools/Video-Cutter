@@ -10,7 +10,7 @@ import {
   parseDerivedStatus,
   stripTileStyle,
 } from '@/lib/derivedApi'
-import { waveformBars } from '@/lib/waveform'
+import { waveformBars, waveformBarsRange } from '@/lib/waveform'
 
 const ready = {
   peaks: { state: 'ready', rate: 50, count: 2244 },
@@ -74,6 +74,14 @@ describe('waveformBars', () => {
     expect(waveformBars(new Uint8Array(0), 10)).toEqual([])
     expect(waveformBars(new Uint8Array([1]), 0)).toEqual([])
     expect(waveformBars(new Uint8Array([1]), Number.NaN)).toEqual([])
+  })
+
+  it('liefert für gezoomte Clips nur den sichtbaren Ausschnitt, gleich wie das Ganze', () => {
+    const peaks = new Uint8Array(Array.from({ length: 500 }, (_, i) => (i * 37) % 256))
+    const all = waveformBars(peaks, 200_000)
+    expect(waveformBarsRange(peaks, 200_000, 123_456, 1500)).toEqual(all.slice(123_456, 124_956))
+    expect(waveformBarsRange(peaks, 10, 8, 5)).toHaveLength(2)
+    expect(waveformBarsRange(peaks, 10, 20, 5)).toEqual([])
   })
 })
 

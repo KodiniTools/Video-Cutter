@@ -8,6 +8,7 @@
   "main": "main.cjs",
   "scripts": {
     "ffmpeg": "node scripts/get-ffmpeg.mjs",
+    "whisper": "node scripts/get-whisper.mjs",
     "prepare-app": "node scripts/prepare.mjs",
     "start": "electron .",
     "dist": "node scripts/prepare.mjs && electron-builder --win",
