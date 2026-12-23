@@ -162,6 +162,24 @@ function createWindow(port) {
       void shell.openExternal(url)
     }
   })
+  // Der Editor warnt per beforeunload vor ungespeicherten Änderungen. Electron
+  // zeigt dafür keine Rückfrage und hält das Fenster einfach offen; deshalb
+  // hier selbst fragen.
+  win.webContents.on('will-prevent-unload', (event) => {
+    const choice = dialog.showMessageBoxSync(win, {
+      type: 'question',
+      title: 'Video Cutter',
+      message: 'Es gibt ungespeicherte Änderungen.',
+      detail:
+        'Beim Schließen gehen sie verloren. Zum Sichern „Abbrechen“ wählen und das Projekt speichern.',
+      buttons: ['Ohne Speichern schließen', 'Abbrechen'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true,
+    })
+    // preventDefault übergeht die Sperre der Seite: Das Fenster schließt.
+    if (choice === 0) event.preventDefault()
+  })
   void win.loadURL(`${origin}/`)
 }
 
