@@ -94,7 +94,7 @@ cd Video-Cutter\desktop
 npm run whisper
 ```
 
-Lädt `whisper-cli.exe` (neueste Version von github.com/ggml-org/whisper.cpp)
+Lädt `whisper-cli.exe` (Version 1.9.2 von github.com/ggml-org/whisper.cpp)
 und das Modell `ggml-large-v3-turbo-q5_0.bin` (ca. 550 MB) nach
 `%APPDATA%\Video Cutter\whisper\`. Die Anwendung findet beides dort selbst,
 auch nach einer Neuinstallation; kein neuer Bau nötig. Wer das Modell schon hat
