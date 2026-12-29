@@ -4,6 +4,7 @@ import { mount, flushPromises } from '@vue/test-utils'
 import type { MediaView } from '@/lib/mediaApi'
 import type { DerivedStatus, PartState } from '@/lib/derivedApi'
 import { i18n } from '@/i18n'
+import { makeZip } from './zipFixture'
 
 // --- Server-Zugriffe als Attrappen -----------------------------------------
 interface PendingUpload {
@@ -530,7 +531,7 @@ describe('Medienliste (Komponente)', () => {
     await flushPromises()
     expect(wrapper.text()).toContain('Vorschau wird vorbereitet … 42 %')
     expect(wrapper.text()).toContain(
-      'Weder Video, Ton noch Bild (JPEG, PNG, WebP), übersprungen: b.txt',
+      'Weder Video, Ton, Bild (JPEG, PNG, WebP) noch ZIP, übersprungen: b.txt',
     )
 
     pool.remove(pool.items[0].key)
@@ -619,5 +620,107 @@ describe('Medienliste (Komponente)', () => {
     await thumb.trigger('click')
     await wrapper.get('audio').trigger('ended')
     expect(wrapper.find('audio').exists()).toBe(false)
+  })
+})
+
+describe('Medienliste: ZIP-Archive', () => {
+  // jsdom kennt Blob.arrayBuffer nicht.
+  Blob.prototype.arrayBuffer ??= function (this: Blob) {
+    return new Promise<ArrayBuffer>((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(reader.result as ArrayBuffer)
+      reader.onerror = () => reject(reader.error)
+      reader.readAsArrayBuffer(this)
+    })
+  }
+
+  beforeEach(() => {
+    setActivePinia(createPinia())
+    uploads.length = 0
+    images.clear()
+  })
+
+  const zip = (entries: Parameters<typeof makeZip>[0], name = 'dreh.zip') =>
+    new File([makeZip(entries)], name, { type: 'application/zip' })
+
+  it('entpackt Bilder, Ton und Videos mit passendem Typ, höchstens drei gleichzeitig', async () => {
+    const pool = useMediaPoolStore()
+    const ready = vi.fn()
+    pool.add(
+      [
+        zip([
+          { path: 'dreh/clip10.mp4', data: 'v10' },
+          { path: 'dreh/clip2.mp4', data: 'v2' },
+          { path: 'foto.PNG', data: 'p' },
+          { path: 'song.mp3', data: 's' },
+          { path: 'liste.txt', data: 't' },
+          { path: '__MACOSX/._song.mp3', data: 'x' },
+        ]),
+      ],
+      ready,
+    )
+    expect(pool.rejected).toEqual([])
+    expect(pool.archives[0]).toMatchObject({ name: 'dreh.zip', state: 'busy' })
+    await vi.waitFor(() => expect(uploads).toHaveLength(3))
+    await flushPromises()
+    // Das vierte Medium wartet, bis ein Upload fertig ist.
+    expect(uploads.map((u) => [u.file.name, u.file.type])).toEqual([
+      ['clip2.mp4', 'video/mp4'],
+      ['clip10.mp4', 'video/mp4'],
+      ['foto.PNG', 'image/png'],
+    ])
+    expect(pool.archives[0]).toMatchObject({ state: 'busy', total: 4, done: 3, skipped: 1 })
+    uploads[0].resolve(media({ id: 'm2', name: 'clip2.mp4' }))
+    await vi.waitFor(() => expect(uploads).toHaveLength(4))
+    expect(uploads[3].file.type).toBe('audio/mpeg')
+    expect(ready).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(pool.archives[0].state).toBe('done'))
+    pool.dispose()
+  })
+
+  it('meldet beschädigte und geschützte Archive, ohne etwas hochzuladen', async () => {
+    const pool = useMediaPoolStore()
+    pool.add([
+      new File(['kein zip'], 'kaputt.zip'),
+      zip([{ path: 'a.mp4', data: 'a', encrypted: true }], 'geheim.zip'),
+    ])
+    await vi.waitFor(() => expect(pool.archives.map((a) => a.state)).toEqual(['error', 'error']))
+    expect(pool.archives.map((a) => a.error)).toEqual(['invalid', 'encrypted'])
+    expect(uploads).toHaveLength(0)
+    // Die nächste Auswahl räumt alte Meldungen weg.
+    pool.add([])
+    expect(pool.archives).toEqual([])
+  })
+
+  it('Abbrechen entpackt nichts mehr; Fertiges bleibt in der Liste', async () => {
+    const pool = useMediaPoolStore()
+    pool.add([zip([1, 2, 3, 4, 5].map((n) => ({ path: `${n}.mp4`, data: 'v' })))])
+    await vi.waitFor(() => expect(uploads).toHaveLength(3))
+    pool.cancelArchive(pool.archives[0].key)
+    expect(pool.archives).toEqual([])
+    uploads[0].resolve(media())
+    await flushPromises()
+    await flushPromises()
+    expect(uploads).toHaveLength(3)
+    expect(pool.items).toHaveLength(3)
+    pool.dispose()
+  })
+
+  it('nimmt ZIP in der Dateiauswahl an und zeigt das Ergebnis', async () => {
+    const wrapper = mount(MediaPool, { global: { plugins: [i18n] } })
+    const input = wrapper.get('[data-testid="media-pool-input"]')
+    expect(input.attributes('accept')).toContain('.zip')
+    const file = zip([
+      { path: 'a.mp4', data: 'v' },
+      { path: 'b.txt', data: 't' },
+    ])
+    Object.defineProperty(input.element, 'files', { value: [file], configurable: true })
+    await input.trigger('change')
+    const note = () => wrapper.get('[data-testid="media-pool-archive"]')
+    expect(note().find('[data-testid="media-pool-archive-cancel"]').exists()).toBe(true)
+    await vi.waitFor(() => expect(note().attributes('data-state')).toBe('done'))
+    expect(note().text()).toBe('dreh.zip: 1 Datei entpackt. 1 andere Datei übersprungen.')
+    useMediaPoolStore().dispose()
+    wrapper.unmount()
   })
 })

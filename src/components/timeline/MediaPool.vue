@@ -10,6 +10,7 @@ import { API_BASE } from '@/lib/apiBase'
 import { DERIVED_MEDIA_GONE, proxyUrl, stripTileStyle } from '@/lib/derivedApi'
 import { MEDIA_AUDIO_UNSUPPORTED, MEDIA_IMAGE_UNSUPPORTED, UPLOAD_ABORTED } from '@/lib/mediaApi'
 import { IMAGE_ACCEPT } from '@/lib/imageAssets'
+import { ZIP_ACCEPT } from '@/lib/mediaArchive'
 import { secondsToTime, usedAssetIds } from '@/timeline/model'
 import { DEFAULT_GRAPHIC_DURATION, newImageData } from '@/timeline/graphics'
 import { formatClockDuration } from '@/lib/timeFormat'
@@ -17,6 +18,7 @@ import {
   generatedAtRisk,
   IMAGE_LOAD_FAILED,
   useMediaPoolStore,
+  type PoolArchive,
   type PoolItem,
 } from '@/stores/mediaPool'
 import { useTimelineStore } from '@/stores/timeline'
@@ -275,6 +277,30 @@ function status(item: PoolItem): { text: string; tone: 'info' | 'ok' | 'error' }
   }
 }
 
+/** Höchstens so viele Dateinamen in einer Meldung zu einem Archiv. */
+const MAX_FAILED_NAMES = 5
+
+/** Stand bzw. Ergebnis eines ZIP-Archivs in Worten. */
+function archiveText(a: PoolArchive): string {
+  if (a.state === 'busy')
+    return a.total > 0
+      ? t('mediaPool.zipBusy', { name: a.name, done: a.done, total: a.total })
+      : t('mediaPool.zipReading', { name: a.name })
+  if (a.state === 'error') return t(`mediaPool.zipError.${a.error ?? 'invalid'}`, { name: a.name })
+  if (a.total === 0) return t('mediaPool.zipEmpty', { name: a.name })
+  const count = a.total - a.failed.length
+  const parts = [t('mediaPool.zipDone', { name: a.name, count }, count)]
+  if (a.skipped > 0) parts.push(t('mediaPool.zipSkipped', { count: a.skipped }, a.skipped))
+  if (a.failed.length > 0) {
+    const names = a.failed.slice(0, MAX_FAILED_NAMES).join(', ')
+    const more = a.failed.length > MAX_FAILED_NAMES ? ' …' : ''
+    parts.push(t('mediaPool.zipFailed', { names: names + more }))
+  }
+  return parts.join(' ')
+}
+const archiveBad = (a: PoolArchive) =>
+  a.state === 'error' || a.failed.length > 0 || (a.state === 'done' && a.total === 0)
+
 const rejectedText = computed(() =>
   pool.rejected.length ? t('mediaPool.rejected', { names: pool.rejected.join(', ') }) : '',
 )
@@ -298,7 +324,7 @@ const rejectedText = computed(() =>
       ref="input"
       class="file"
       type="file"
-      :accept="`video/*,audio/*,${IMAGE_ACCEPT}`"
+      :accept="`video/*,audio/*,${IMAGE_ACCEPT},${ZIP_ACCEPT}`"
       multiple
       data-testid="media-pool-input"
       @change="onPick"
@@ -327,6 +353,27 @@ const rejectedText = computed(() =>
     </button>
     <VoiceOverForm v-if="voiceOverUsed" v-show="voiceOverOpen" />
 
+    <div
+      v-for="a in pool.archives"
+      :key="a.key"
+      class="note archive"
+      :class="{ error: archiveBad(a) }"
+      :role="archiveBad(a) ? 'alert' : 'status'"
+      :data-state="a.state"
+      data-testid="media-pool-archive"
+    >
+      <span>{{ archiveText(a) }}</span>
+      <button
+        v-if="a.state === 'busy'"
+        type="button"
+        class="archive-cancel"
+        :aria-label="t('mediaPool.zipCancelNamed', { name: a.name })"
+        data-testid="media-pool-archive-cancel"
+        @click="pool.cancelArchive(a.key)"
+      >
+        {{ t('mediaPool.zipCancel') }}
+      </button>
+    </div>
     <p v-if="rejectedText" class="note error" role="alert">{{ rejectedText }}</p>
     <p v-if="showGeneratedHint" class="note warn" data-testid="media-pool-generated-hint">
       {{ t('mediaPool.generatedUnsaved') }}
@@ -563,6 +610,23 @@ const rejectedText = computed(() =>
 }
 .note.error {
   color: var(--ds-danger);
+}
+.archive {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+  overflow-wrap: anywhere;
+}
+.archive-cancel {
+  padding: 2px 10px;
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-full);
+  background: transparent;
+  color: var(--ds-text);
+  font-size: var(--ds-text-sm);
+  cursor: pointer;
 }
 .note.warn {
   color: var(--ds-text);

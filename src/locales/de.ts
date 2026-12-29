@@ -757,9 +757,9 @@ export const de = {
   footer: 'Serverseitige Verarbeitung mit FFmpeg.',
   mediaPool: {
     title: 'Medien',
-    add: '+ Videos, Ton oder Bilder hochladen',
+    add: '+ Videos, Ton, Bilder oder ZIP hochladen',
     empty:
-      'Noch keine Medien. Videos, Tondateien (Musik, Sprachaufnahmen) oder Bilder (JPEG, PNG, WebP) hochladen oder hierher ziehen.',
+      'Noch keine Medien. Videos, Tondateien (Musik, Sprachaufnahmen) oder Bilder (JPEG, PNG, WebP) hochladen oder hierher ziehen, auch zusammen als ZIP-Archiv.',
     uploading: 'Lädt hoch … {pct} %',
     uploadFailed: 'Upload fehlgeschlagen.',
     aborted: 'Upload abgebrochen.',
@@ -796,7 +796,22 @@ export const de = {
     audioUnsupported: 'Der Server nimmt noch keine Tondateien an. Bitte später erneut versuchen.',
     inTimeline: 'In der Timeline verwendet',
     inUse: 'Diese Datei wird in der Timeline verwendet. Bitte zuerst die Clips löschen.',
-    rejected: 'Weder Video, Ton noch Bild (JPEG, PNG, WebP), übersprungen: {names}',
+    zipReading: '{name}: Archiv wird gelesen …',
+    zipBusy: '{name}: wird entpackt, {done} von {total} Dateien',
+    zipDone: '{name}: {count} Datei entpackt. | {name}: {count} Dateien entpackt.',
+    zipSkipped: '{count} andere Datei übersprungen. | {count} andere Dateien übersprungen.',
+    zipFailed: 'Nicht entpackt (beschädigt oder mit Passwort): {names}',
+    zipEmpty: '{name}: keine Bilder, Töne oder Videos gefunden.',
+    zipCancel: 'Abbrechen',
+    zipCancelNamed: 'Entpacken abbrechen: {name}',
+    zipError: {
+      invalid: '{name}: Das ZIP-Archiv ist beschädigt oder unvollständig.',
+      encrypted:
+        '{name}: Das ZIP-Archiv ist mit einem Passwort geschützt. Bitte ohne Passwort packen.',
+      method: '{name}: Dieses Packverfahren wird nicht unterstützt. Bitte als normales ZIP packen.',
+      browser: '{name}: Dieser Browser kann ZIP-Archive nicht entpacken. Bitte aktualisieren.',
+    },
+    rejected: 'Weder Video, Ton, Bild (JPEG, PNG, WebP) noch ZIP, übersprungen: {names}',
     generatedUnsaved:
       'Bild-Clips und KI-Videos liegen nur vorübergehend auf dem Server und werden nach etwa 2 Stunden ohne Benutzung gelöscht. Bitte das Projekt speichern, damit sie erhalten bleiben (KI-Bilder und KI-Videos bleiben zusätzlich in der Galerie).',
   },

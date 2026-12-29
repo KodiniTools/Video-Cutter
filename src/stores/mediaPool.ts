@@ -29,6 +29,8 @@ import {
   removeImageAsset,
   type DecodedImage,
 } from '@/lib/imageAssets'
+import { archiveMedia, isZipFile } from '@/lib/mediaArchive'
+import { extractZipEntry, readZipEntries, ZipError, type ZipErrorCode } from '@/lib/zip'
 import { assetFromMedia } from '@/timeline/assets'
 import { useTimelineStore } from './timeline'
 
@@ -110,6 +112,25 @@ interface Running {
   timer?: ReturnType<typeof setTimeout>
 }
 
+/** So viele Dateien eines ZIP-Archivs laden gleichzeitig hoch; der Rest wartet gepackt. */
+export const ARCHIVE_PARALLEL = 3
+
+/** Ein ZIP-Archiv, das gerade entpackt wird oder zuletzt entpackt wurde. */
+export interface PoolArchive {
+  key: string
+  name: string
+  /** `busy`: wird entpackt · `done`: fertig (auch mit Fehlern einzelner Dateien) · `error`: nicht lesbar. */
+  state: 'busy' | 'done' | 'error'
+  /** Mediendateien im Archiv und davon schon entpackte. */
+  total: number
+  done: number
+  /** Dateien, die weder Bild, Ton noch Video sind. */
+  skipped: number
+  /** Namen der Dateien, die sich nicht entpacken ließen. */
+  failed: string[]
+  error: ZipErrorCode | null
+}
+
 let keySeq = 0
 
 /**
@@ -119,9 +140,12 @@ let keySeq = 0
  */
 export const useMediaPoolStore = defineStore('mediaPool', () => {
   const items = ref<PoolItem[]>([])
-  /** Zuletzt abgelehnte Dateien (weder Video noch Ton). */
+  /** Zuletzt abgelehnte Dateien (weder Video, Ton, Bild noch ZIP). */
   const rejected = ref<string[]>([])
+  /** ZIP-Archive der letzten Auswahl (und noch laufende). */
+  const archives = ref<PoolArchive[]>([])
   const running = new Map<string, Running>()
+  const unpacking = new Map<string, AbortController>()
 
   const find = (key: string) => items.value.find((i) => i.key === key)
 
@@ -139,69 +163,130 @@ export const useMediaPoolStore = defineStore('mediaPool', () => {
     return items.value.find((i) => i.media?.id === assetId)
   }
 
+  const accepted = (f: File) => f.type.startsWith('video/') || isAudioFile(f) || isImageFile(f)
+
   /**
-   * Videos und Tondateien hochladen. Alles andere wird abgelehnt (siehe `rejected`).
-   * `onReady` meldet jedes Medium, sobald es im Timeline-Dokument angemeldet ist.
+   * Videos, Tondateien und Bilder hochladen, ZIP-Archive vorher entpacken.
+   * Alles andere wird abgelehnt (siehe `rejected`). `onReady` meldet jedes
+   * Medium, sobald es im Timeline-Dokument angemeldet ist.
    */
   function add(files: readonly File[], onReady?: (media: MediaView) => void): void {
-    const accepted = (f: File) => f.type.startsWith('video/') || isAudioFile(f) || isImageFile(f)
-    rejected.value = files.filter((f) => !accepted(f)).map((f) => f.name)
+    rejected.value = files.filter((f) => !accepted(f) && !isZipFile(f)).map((f) => f.name)
+    archives.value = archives.value.filter((a) => a.state === 'busy')
     for (const file of files) {
-      if (!accepted(file)) continue
-      if (isImageFile(file)) {
-        // Fehler zeigt der Eintrag in der Liste.
-        addImage(file).then(
-          (media) => onReady?.(media),
-          () => {},
-        )
-        continue
-      }
-      const key = `pool-${++keySeq}`
-      items.value.push({
-        key,
-        name: file.name,
-        size: file.size,
-        state: 'uploading',
-        progress: 0,
-        error: null,
-        media: null,
-        prepare: 'idle',
-        derived: null,
-        peaks: null,
-      })
-      const upload = uploadMedia(file, (ratio) => {
-        const item = find(key)
-        if (item) item.progress = Math.min(1, Math.max(0, ratio))
-      })
-      running.set(key, { abortUpload: upload.abort, controller: new AbortController() })
-      upload.promise.then(
-        (media) => {
-          const item = find(key)
-          if (!item) {
-            // Während des Uploads entfernt: auf dem Server nicht liegen lassen.
-            void deleteMedia(media.id).catch(() => {})
-            return
-          }
-          item.state = 'ready'
-          item.progress = 1
-          item.media = media
-          item.name = media.name
-          item.size = media.size || item.size
-          useTimelineStore().putAsset(assetFromMedia(media))
-          void prepare(key)
-          onReady?.(media)
-        },
-        (err: unknown) => {
-          const item = find(key)
-          if (!item) return
-          const message = err instanceof Error ? err.message : String(err)
-          if (message === UPLOAD_ABORTED) return
-          item.state = 'error'
-          item.error = message
-          running.delete(key)
-        },
-      )
+      if (accepted(file)) void addFile(file, onReady)
+      else if (isZipFile(file)) void addArchive(file, onReady)
     }
+  }
+
+  /** Eine Datei hochladen. Endet mit dem Upload; Fehler zeigt der Eintrag in der Liste. */
+  function addFile(file: File, onReady?: (media: MediaView) => void): Promise<void> {
+    if (isImageFile(file))
+      return addImage(file).then(
+        (media) => onReady?.(media),
+        () => {},
+      )
+    const key = `pool-${++keySeq}`
+    items.value.push({
+      key,
+      name: file.name,
+      size: file.size,
+      state: 'uploading',
+      progress: 0,
+      error: null,
+      media: null,
+      prepare: 'idle',
+      derived: null,
+      peaks: null,
+    })
+    const upload = uploadMedia(file, (ratio) => {
+      const item = find(key)
+      if (item) item.progress = Math.min(1, Math.max(0, ratio))
+    })
+    running.set(key, { abortUpload: upload.abort, controller: new AbortController() })
+    return upload.promise.then(
+      (media) => {
+        const item = find(key)
+        if (!item) {
+          // Während des Uploads entfernt: auf dem Server nicht liegen lassen.
+          void deleteMedia(media.id).catch(() => {})
+          return
+        }
+        item.state = 'ready'
+        item.progress = 1
+        item.media = media
+        item.name = media.name
+        item.size = media.size || item.size
+        useTimelineStore().putAsset(assetFromMedia(media))
+        void prepare(key)
+        onReady?.(media)
+      },
+      (err: unknown) => {
+        const item = find(key)
+        if (!item) return
+        const message = err instanceof Error ? err.message : String(err)
+        if (message === UPLOAD_ABORTED) return
+        item.state = 'error'
+        item.error = message
+        running.delete(key)
+      },
+    )
+  }
+
+  /**
+   * ZIP-Archiv im Browser entpacken und die Bilder, Töne und Videos darin wie
+   * einzeln gewählte Dateien hochladen. Es wird immer nur so viel entpackt, wie
+   * gerade hochlädt, damit große Archive nicht den Speicher füllen.
+   */
+  async function addArchive(file: File, onReady?: (media: MediaView) => void): Promise<void> {
+    const key = `zip-${++keySeq}`
+    const controller = new AbortController()
+    unpacking.set(key, controller)
+    archives.value.push({
+      key,
+      name: file.name,
+      state: 'busy',
+      total: 0,
+      done: 0,
+      skipped: 0,
+      failed: [],
+      error: null,
+    })
+    const archive = archives.value[archives.value.length - 1]
+    const uploads = new Set<Promise<void>>()
+    try {
+      const { media, skipped } = archiveMedia(await readZipEntries(file))
+      archive.total = media.length
+      archive.skipped = skipped
+      for (const { entry, name, type } of media) {
+        while (uploads.size >= ARCHIVE_PARALLEL) await Promise.race(uploads)
+        if (controller.signal.aborted) return
+        try {
+          const blob = await extractZipEntry(file, entry, type, controller.signal)
+          const upload = addFile(new File([blob], name, { type }), onReady)
+          uploads.add(upload)
+          void upload.finally(() => uploads.delete(upload))
+        } catch (err) {
+          if (controller.signal.aborted) return
+          archive.failed.push(name)
+          if (err instanceof ZipError) archive.error = err.code
+        }
+        archive.done++
+      }
+      // Nichts brauchbar (z. B. alles mit Passwort): wie ein nicht lesbares Archiv.
+      archive.state = media.length > 0 && archive.failed.length === media.length ? 'error' : 'done'
+    } catch (err) {
+      archive.state = 'error'
+      archive.error = err instanceof ZipError ? err.code : 'invalid'
+    } finally {
+      unpacking.delete(key)
+    }
+  }
+
+  /** Entpacken abbrechen; schon entpackte Dateien bleiben in der Liste. */
+  function cancelArchive(key: string): void {
+    unpacking.get(key)?.abort()
+    archives.value = archives.value.filter((a) => a.key !== key)
   }
 
   /**
@@ -435,6 +520,7 @@ export const useMediaPoolStore = defineStore('mediaPool', () => {
   function replaceAll(media: readonly MediaView[]): void {
     dispose()
     rejected.value = []
+    archives.value = []
     items.value = media.map((m) => ({
       key: `pool-${++keySeq}`,
       name: m.name,
@@ -476,16 +562,19 @@ export const useMediaPoolStore = defineStore('mediaPool', () => {
 
   /** Alle laufenden Uploads und Abfragen beenden. */
   function dispose(): void {
+    for (const key of [...unpacking.keys()]) cancelArchive(key)
     for (const key of [...running.keys()]) stop(key)
   }
 
   return {
     items,
     rejected,
+    archives,
     byAsset,
     add,
     addImage,
     addMedia,
+    cancelArchive,
     loadImages,
     prepare,
     remove,
