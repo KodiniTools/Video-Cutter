@@ -747,9 +747,9 @@ export const en = {
   footer: 'Server-side processing with FFmpeg.',
   mediaPool: {
     title: 'Media',
-    add: '+ Upload videos, audio or images',
+    add: '+ Upload videos, audio, images or ZIP',
     empty:
-      'No media yet. Upload videos, audio files (music, voice recordings) or images (JPEG, PNG, WebP) or drop them here.',
+      'No media yet. Upload videos, audio files (music, voice recordings) or images (JPEG, PNG, WebP) or drop them here, also together as a ZIP archive.',
     uploading: 'Uploading … {pct} %',
     uploadFailed: 'Upload failed.',
     aborted: 'Upload cancelled.',
@@ -786,7 +786,22 @@ export const en = {
     audioUnsupported: 'The server does not accept audio files yet. Please try again later.',
     inTimeline: 'Used in the timeline',
     inUse: 'This file is used in the timeline. Please delete its clips first.',
-    rejected: 'Neither video, audio nor image (JPEG, PNG, WebP), skipped: {names}',
+    zipReading: '{name}: reading archive …',
+    zipBusy: '{name}: unpacking, {done} of {total} files',
+    zipDone: '{name}: {count} file unpacked. | {name}: {count} files unpacked.',
+    zipSkipped: '{count} other file skipped. | {count} other files skipped.',
+    zipFailed: 'Not unpacked (damaged or password protected): {names}',
+    zipEmpty: '{name}: no images, audio or videos found.',
+    zipCancel: 'Cancel',
+    zipCancelNamed: 'Cancel unpacking: {name}',
+    zipError: {
+      invalid: '{name}: The ZIP archive is damaged or incomplete.',
+      encrypted:
+        '{name}: The ZIP archive is password protected. Please pack it without a password.',
+      method: '{name}: This compression method is not supported. Please pack it as a normal ZIP.',
+      browser: '{name}: This browser cannot unpack ZIP archives. Please update it.',
+    },
+    rejected: 'Neither video, audio, image (JPEG, PNG, WebP) nor ZIP, skipped: {names}',
     generatedUnsaved:
       'Image clips and AI videos are only kept on the server temporarily and are deleted after about 2 hours without use. Please save the project to keep them (AI images and AI videos also stay in the gallery).',
   },
