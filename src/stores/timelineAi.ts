@@ -36,6 +36,7 @@ import {
   timeToSeconds,
 } from '@/timeline/model'
 import { cuesToClips, subtitleStyle } from '@/timeline/subtitles'
+import { subtitleAnimationPatch, type SubtitleAnimation } from '@/timeline/subtitleAnimation'
 import { useTextDefaultStore } from './textDefault'
 import { findSilences, type SilenceOptions } from '@/timeline/silence'
 import {
@@ -296,13 +297,19 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
    * Verlaufsschritt). Transkribiert vorher, wenn für das Medium noch kein
    * Transkript in der gewählten Sprache vorliegt. `opts.karaoke` schaltet die
    * Wort-für-Wort-Hervorhebung ein bzw. aus, `karaokeColor`/`karaokeMode`
-   * legen Farbe und Art fest (fehlt = wie der letzte Text).
+   * legen Farbe und Art fest (fehlt = wie der letzte Text). `animation` legt
+   * Ein- und Ausblenden der neuen Texte fest (fehlt = wie die Vorlage).
    */
   function makeSubtitles(
     clipId: string,
     language: TranscribeLanguage,
     target: SubtitleTarget,
-    opts: { karaoke?: boolean; karaokeColor?: string; karaokeMode?: string } = {},
+    opts: {
+      karaoke?: boolean
+      karaokeColor?: string
+      karaokeMode?: string
+      animation?: SubtitleAnimation
+    } = {},
   ): Promise<SubtitleResult> {
     return guarded(async () => {
       const before = findClip(timeline.doc, clipId)?.clip
@@ -320,8 +327,10 @@ export const useTimelineAiStore = defineStore('timelineAi', () => {
       if (!clip || (clip.kind !== 'video' && clip.kind !== 'audio') || clip.asset !== mediaId) {
         throw new Error(localizeError('Der Clip wurde inzwischen entfernt.'))
       }
+      const style = subtitleStyle(timeline.doc, useTextDefaultStore().value)
       const clips: OverlayClip[] = cuesToClips(clip, result.cues, timeline.doc.settings.fps, {
-        ...subtitleStyle(timeline.doc, useTextDefaultStore().value),
+        ...style,
+        ...(opts.animation ? subtitleAnimationPatch(style, opts.animation) : {}),
         ...(opts.karaoke !== undefined ? { karaoke: opts.karaoke } : {}),
         ...(opts.karaokeColor !== undefined ? { karaokeColor: opts.karaokeColor } : {}),
         ...(opts.karaokeMode !== undefined ? { karaokeMode: opts.karaokeMode } : {}),
