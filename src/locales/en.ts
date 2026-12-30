@@ -1138,7 +1138,13 @@ export const en = {
       subtitleLanguageHint:
         '“As spoken” writes the subtitles in the language of the recording. Choose it above under “Language” (all languages, including Croatian and Bosnian). German and English translate.',
       karaoke: 'Highlight word by word (karaoke)',
-      karaokeApply: 'Apply to existing texts ({n})',
+      karaokeApply: 'Apply highlight to existing texts ({n})',
+      animTitle: 'Text animation',
+      animKeep: 'Same as template',
+      animKeepHint:
+        '“Same as template” uses the animation of the saved text default, otherwise that of the last text.',
+      animReset: 'Reset text animation',
+      animApply: 'Apply animation to existing texts ({n})',
       textCut: {
         title: 'Cut by text',
         open: 'Edit transcript',

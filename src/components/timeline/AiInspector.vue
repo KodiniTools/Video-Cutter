@@ -10,6 +10,7 @@ import {
   type TranscribeLanguage,
   type TranslateTarget,
 } from '@/lib/aiApi'
+import { ANIM_SPEEDS, formatAnimSpeed, IN_ANIMATIONS, OUT_ANIMATIONS } from '@/lib/textOverlay'
 import { formatTimeMs } from '@/lib/timeFormat'
 import { useMediaPoolStore } from '@/stores/mediaPool'
 import { useTimelineStore } from '@/stores/timeline'
@@ -24,6 +25,14 @@ import {
   saveKaraokeChoice,
   type KaraokeMode,
 } from '@/timeline/karaoke'
+import {
+  DEFAULT_SUBTITLE_ANIMATION,
+  hasAnimSpeed,
+  KEEP_ANIMATION,
+  loadSubtitleAnimation,
+  saveSubtitleAnimation,
+  subtitleAnimationPatches,
+} from '@/timeline/subtitleAnimation'
 import HighlightsPanel from './HighlightsPanel.vue'
 import PublishPanel from './PublishPanel.vue'
 import BrollPanel from './BrollPanel.vue'
@@ -36,7 +45,7 @@ import TranscriptPanel from './TranscriptPanel.vue'
  * markierten Clip sowie Titel, Beschreibung, Hashtags und Kapitel für die
  * ganze Timeline. Die Aufträge laufen auf dem Server wie im bisherigen Editor.
  */
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const store = useTimelineStore()
 const pool = useMediaPoolStore()
 const ai = useTimelineAiStore()
@@ -78,6 +87,22 @@ const karaokeOutdated = computed(() => karaokePatches(store.doc, karaokeSettings
 /** Wahl auf alle vorhandenen Texte übertragen (ein Rückgängig-Schritt). */
 function applyKaraokeToTexts(): void {
   const patches = karaokePatches(store.doc, karaokeSettings())
+  if (patches.length > 0) store.updateClipsData(patches)
+}
+
+/** Animation der neuen Untertitel (Ein- und Ausblenden); im Browser gespeichert. */
+const animation = ref(loadSubtitleAnimation())
+watch(animation, (choice) => saveSubtitleAnimation(choice), { deep: true })
+const animationIsDefault = computed(
+  () => animation.value.in === KEEP_ANIMATION && animation.value.out === KEEP_ANIMATION,
+)
+/** Texte, die von dieser Wahl abweichen (gesperrte Spuren zählen nicht). */
+const animationOutdated = computed(
+  () => subtitleAnimationPatches(store.doc, animation.value).length,
+)
+/** Wahl auf alle vorhandenen Texte übertragen (ein Rückgängig-Schritt). */
+function applyAnimationToTexts(): void {
+  const patches = subtitleAnimationPatches(store.doc, animation.value)
   if (patches.length > 0) store.updateClipsData(patches)
 }
 const translateTarget = ref<TranslateTarget>('en')
@@ -150,6 +175,7 @@ async function onSubtitles(): Promise<void> {
   const name = clipName.value
   try {
     const r = await ai.makeSubtitles(c.id, language.value, target.value, {
+      animation: { ...animation.value },
       karaoke: karaoke.value,
       ...(karaoke.value
         ? { karaokeColor: karaokeColor.value, karaokeMode: karaokeMode.value }
@@ -320,6 +346,87 @@ async function onTranslate(): Promise<void> {
           <p class="hint" data-testid="timeline-ai-target-hint">
             {{ t('timeline.ai.subtitleLanguageHint') }}
           </p>
+          <div class="animation" role="group" aria-labelledby="timeline-ai-anim-label">
+            <div class="animation-head">
+              <span id="timeline-ai-anim-label">{{ t('timeline.ai.animTitle') }}</span>
+              <button
+                type="button"
+                class="reset"
+                :disabled="running || animationIsDefault"
+                :title="t('timeline.ai.animReset')"
+                :aria-label="t('timeline.ai.animReset')"
+                data-testid="timeline-ai-anim-reset"
+                @click="animation = { ...DEFAULT_SUBTITLE_ANIMATION }"
+              >
+                ↺
+              </button>
+            </div>
+            <div class="anim-row">
+              <label class="field">
+                <span>{{ t('text.animIn') }}</span>
+                <select
+                  v-model="animation.in"
+                  :disabled="running"
+                  data-testid="timeline-ai-anim-in"
+                >
+                  <option :value="KEEP_ANIMATION">{{ t('timeline.ai.animKeep') }}</option>
+                  <option v-for="a in IN_ANIMATIONS" :key="a" :value="a">
+                    {{ t(`text.inAnimations.${a}`) }}
+                  </option>
+                </select>
+              </label>
+              <label v-if="hasAnimSpeed(animation.in)" class="field">
+                <span>{{ t('text.animInSpeed') }}</span>
+                <select
+                  v-model.number="animation.inSpeed"
+                  :disabled="running"
+                  data-testid="timeline-ai-anim-in-speed"
+                >
+                  <option v-for="s in ANIM_SPEEDS" :key="s" :value="s">
+                    {{ formatAnimSpeed(s, locale) }}
+                  </option>
+                </select>
+              </label>
+            </div>
+            <div class="anim-row">
+              <label class="field">
+                <span>{{ t('text.animOut') }}</span>
+                <select
+                  v-model="animation.out"
+                  :disabled="running"
+                  data-testid="timeline-ai-anim-out"
+                >
+                  <option :value="KEEP_ANIMATION">{{ t('timeline.ai.animKeep') }}</option>
+                  <option v-for="a in OUT_ANIMATIONS" :key="a" :value="a">
+                    {{ t(`text.outAnimations.${a}`) }}
+                  </option>
+                </select>
+              </label>
+              <label v-if="hasAnimSpeed(animation.out)" class="field">
+                <span>{{ t('text.animOutSpeed') }}</span>
+                <select
+                  v-model.number="animation.outSpeed"
+                  :disabled="running"
+                  data-testid="timeline-ai-anim-out-speed"
+                >
+                  <option v-for="s in ANIM_SPEEDS" :key="s" :value="s">
+                    {{ formatAnimSpeed(s, locale) }}
+                  </option>
+                </select>
+              </label>
+            </div>
+            <p v-if="animationIsDefault" class="hint">{{ t('timeline.ai.animKeepHint') }}</p>
+            <button
+              v-if="animationOutdated > 0"
+              type="button"
+              class="secondary"
+              :disabled="running"
+              data-testid="timeline-ai-anim-apply"
+              @click="applyAnimationToTexts"
+            >
+              {{ t('timeline.ai.animApply', { n: animationOutdated }) }}
+            </button>
+          </div>
           <label class="karaoke">
             <input
               v-model="karaoke"
@@ -364,6 +471,13 @@ async function onTranslate(): Promise<void> {
               </select>
             </label>
           </div>
+          <p
+            v-if="karaoke && animation.in === 'typewriter'"
+            class="hint"
+            data-testid="timeline-ai-karaoke-typewriter"
+          >
+            {{ t('text.karaoke.typewriter') }}
+          </p>
           <button
             v-if="karaokeOutdated > 0"
             type="button"
@@ -584,6 +698,30 @@ async function onTranslate(): Promise<void> {
 </template>
 
 <style scoped>
+.animation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ds-space-2);
+}
+.anim-row {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--ds-space-2);
+}
+.anim-row .field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+/* Tempo schmal halten, damit die Namen der Animationen Platz haben. */
+.anim-row .field + .field {
+  flex: 0 0 84px;
+}
+.animation-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ds-space-2);
+}
 .inspector {
   display: flex;
   flex-direction: column;

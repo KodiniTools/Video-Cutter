@@ -1152,7 +1152,13 @@ export const de = {
       subtitleLanguageHint:
         '„Wie gesprochen“ schreibt die Untertitel in der Sprache der Aufnahme. Sie wird oben im Feld „Sprache“ gewählt (alle Sprachen, auch Kroatisch und Bosnisch). Deutsch und Englisch übersetzen.',
       karaoke: 'Wort für Wort hervorheben (Karaoke)',
-      karaokeApply: 'Auf vorhandene Texte anwenden ({n})',
+      karaokeApply: 'Hervorhebung auf vorhandene Texte anwenden ({n})',
+      animTitle: 'Textanimation',
+      animKeep: 'Wie Vorlage',
+      animKeepHint:
+        '„Wie Vorlage“ übernimmt die Animation des gespeicherten Text-Standards, sonst die des letzten Textes.',
+      animReset: 'Textanimation zurücksetzen',
+      animApply: 'Animation auf vorhandene Texte anwenden ({n})',
       textCut: {
         title: 'Schneiden über den Text',
         open: 'Transkript bearbeiten',
