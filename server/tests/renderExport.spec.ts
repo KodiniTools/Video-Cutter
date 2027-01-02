@@ -29,12 +29,14 @@ describe('parseRenderRequest', () => {
       outputName: 'projekt.mp4',
       normalizeAudio: false,
       lossless: false,
+      gpu: false,
     })
     expect(parseRenderRequest({ quality: 'ultra', name: 42 })).toEqual({
       quality: 'standard',
       outputName: 'projekt.mp4',
       normalizeAudio: false,
       lossless: false,
+      gpu: false,
     })
     expect(parseRenderRequest({ quality: 'constructor' }).quality).toBe('standard')
   })
@@ -45,10 +47,13 @@ describe('parseRenderRequest', () => {
       outputName: 'Mein Film 1.mp4',
       normalizeAudio: false,
       lossless: false,
+      gpu: false,
     })
     expect(parseRenderRequest({ normalizeAudio: true }).normalizeAudio).toBe(true)
     expect(parseRenderRequest({ normalizeAudio: 'ja' }).normalizeAudio).toBe(false)
     expect(parseRenderRequest({ lossless: true }).lossless).toBe(true)
+    expect(parseRenderRequest({ gpu: true }).gpu).toBe(true)
+    expect(parseRenderRequest({ gpu: 'ja' }).gpu).toBe(false)
     expect(parseRenderRequest({ lossless: 1 }).lossless).toBe(false)
     expect(RENDER_QUALITIES.high).toBeLessThan(RENDER_QUALITIES.small)
   })

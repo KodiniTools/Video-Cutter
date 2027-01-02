@@ -106,6 +106,17 @@ Nach jeder Änderung die Anwendung schließen und neu starten (kein neuer Bau,
 keine Neuinstallation). Prüfen: `http://127.0.0.1:39015/api/health` im Browser
 öffnen, unter `ai` stehen `transcribe` und `claude` auf `true`.
 
+## Rendern mit der Grafikkarte
+
+Mit einer NVIDIA-Karte (NVENC) zeigt der Export-Dialog „Mit der Grafikkarte
+rendern“. Die Anwendung prüft das beim ersten Öffnen des Dialogs mit einem
+kurzen Testlauf; fehlt die Karte oder ist der Treiber zu alt, erscheint der
+Schalter nicht. Fällt die Karte während eines Exports aus, rendert der
+Prozessor das Video neu. Ganz abschalten: `RENDER_GPU=off` in der `.env`.
+
+Ein anderes FFmpeg als das mitgelieferte: `FFMPEG_PATH=` und `FFPROBE_PATH=`
+mit den vollständigen Pfaden in die `.env` eintragen.
+
 ## Technik
 
 - `main.cjs`: startet den Server mit `utilityProcess` (Port 39015, sonst der

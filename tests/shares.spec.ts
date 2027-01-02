@@ -7,7 +7,8 @@ vi.mock('@/lib/renderApi', async (importOriginal) => {
   return {
     ...real,
     startRenderJob: () => Promise.resolve({ jobId: 'job-1', lossless: false }),
-    watchRender: () => ({ done: Promise.resolve(), stop: () => {} }),
+    fetchGpuEncoder: () => Promise.resolve(null),
+    watchRender: () => ({ done: Promise.resolve({ gpu: null }), stop: () => {} }),
     cancelRender: () => Promise.resolve(),
   }
 })
