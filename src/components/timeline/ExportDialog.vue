@@ -3,9 +3,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import {
   cancelRender,
+  fetchGpuEncoder,
+  loadGpuChoice,
   RENDER_QUALITIES,
   RENDER_UNSUPPORTED,
   renderDownloadUrl,
+  saveGpuChoice,
   startRenderJob,
   watchRender,
   type RenderQuality,
@@ -42,6 +45,11 @@ const phase = ref<Phase>('setup')
 const quality = ref<RenderQuality | 'lossless'>('standard')
 const name = ref('projekt')
 const normalizeAudio = ref(false)
+/** Hat der Server eine nutzbare Grafikkarte? Nur dann gibt es den Schalter. */
+const gpuAvailable = ref(false)
+const gpu = ref(loadGpuChoice())
+/** Womit gerendert wurde: `false` = Grafikkarte ausgefallen, `null` = nicht verlangt. */
+const gpuUsed = ref<boolean | null>(null)
 const progress = ref(0)
 const error = ref('')
 const downloaded = ref(false)
@@ -190,6 +198,7 @@ async function start(): Promise<void> {
   downloaded.value = false
   saved.value = false
   losslessMissed.value = false
+  gpuUsed.value = null
   const ctrl = (startCtrl = new AbortController())
   try {
     const copy = quality.value === 'lossless' && lossless.value.ok
@@ -199,6 +208,7 @@ async function start(): Promise<void> {
       name: name.value.trim() || 'projekt',
       normalizeAudio: !copy && normalizeAudio.value,
       lossless: copy,
+      gpu: !copy && gpuAvailable.value && gpu.value,
     }
     // Formen und Emojis zeichnet der Browser: Bilder vorab hochladen. Hat der
     // Server eines nicht mehr, einmal neu hochladen und wiederholen.
@@ -218,9 +228,10 @@ async function start(): Promise<void> {
     }
     jobId = id
     watch = watchRender(id, (p) => (progress.value = p))
-    await watch.done
+    const result = await watch.done
     if (jobId !== id) return
     watch = null
+    gpuUsed.value = result.gpu
     progress.value = 100
     phase.value = 'done'
   } catch (e) {
@@ -270,6 +281,7 @@ function onCancel(e: Event): void {
 }
 
 onMounted(() => {
+  void fetchGpuEncoder().then((encoder) => (gpuAvailable.value = encoder !== null))
   const d = dialogEl.value
   if (!d) return
   // showModal fehlt in alten Browsern/jsdom -> Fallback auf open-Attribut.
@@ -346,6 +358,19 @@ onBeforeUnmount(discard)
             <small>{{ t('timelineExport.normalizeHint') }}</small>
           </span>
         </label>
+        <label v-if="gpuAvailable" class="option">
+          <input
+            v-model="gpu"
+            type="checkbox"
+            :disabled="quality === 'lossless'"
+            data-testid="export-gpu"
+            @change="saveGpuChoice(gpu)"
+          />
+          <span>
+            <strong>{{ t('timelineExport.gpu.label') }}</strong>
+            <small>{{ t('timelineExport.gpu.hint') }}</small>
+          </span>
+        </label>
         <QualityCheck :normalized="normalizeAudio && quality !== 'lossless'" @jump="jumpTo" />
         <p v-if="chapterCount > 0" class="summary" data-testid="export-chapters">
           {{ t('timelineExport.chapters', chapterCount) }}
@@ -382,6 +407,9 @@ onBeforeUnmount(discard)
                   : 'timelineExport.done',
             )
           }}
+        </p>
+        <p v-if="gpuUsed !== null" class="summary" data-testid="export-gpu-result">
+          {{ t(gpuUsed ? 'timelineExport.gpu.used' : 'timelineExport.gpu.failed') }}
         </p>
         <p v-if="losslessMissed" class="error" data-testid="export-lossless-missed">
           {{ t('timelineExport.lossless.missed') }}

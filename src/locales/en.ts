@@ -1665,6 +1665,12 @@ export const en = {
     normalize: 'Normalize loudness',
     normalizeHint:
       'Brings the finished audio to a uniform loudness (EBU R128, −16 LUFS). Applies to the export only, not the preview.',
+    gpu: {
+      label: 'Render with the graphics card (NVIDIA)',
+      hint: 'Takes load off the processor and is usually faster. Unticked, the processor renders: slightly better picture quality at the same file size.',
+      used: 'Rendered with the graphics card.',
+      failed: 'The graphics card could not render this video. The processor rendered it instead.',
+    },
     lossless: {
       label: 'Lossless (no re-encoding)',
       hint: 'Copies picture and sound unchanged from the video: very fast, original quality and format. The start lies on the keyframe before the cut and may therefore begin slightly earlier.',

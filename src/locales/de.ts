@@ -1691,6 +1691,13 @@ export const de = {
     normalize: 'Lautstärke angleichen',
     normalizeHint:
       'Bringt den fertigen Ton auf eine einheitliche Lautheit (EBU R128, −16 LUFS). Wirkt nur im Export, nicht in der Vorschau.',
+    gpu: {
+      label: 'Mit der Grafikkarte rendern (NVIDIA)',
+      hint: 'Entlastet den Prozessor und ist meist schneller. Ohne Häkchen rechnet der Prozessor: etwas bessere Bildqualität bei gleicher Dateigröße.',
+      used: 'Mit der Grafikkarte gerendert.',
+      failed:
+        'Die Grafikkarte konnte dieses Video nicht rendern. Der Prozessor hat es stattdessen gerendert.',
+    },
     lossless: {
       label: 'Verlustfrei (ohne Neu-Kodieren)',
       hint: 'Kopiert Bild und Ton unverändert aus dem Video: sehr schnell, Originalqualität und Originalformat. Der Anfang liegt am nächsten Schlüsselbild davor und kann deshalb etwas früher beginnen.',

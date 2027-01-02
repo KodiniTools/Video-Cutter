@@ -67,6 +67,8 @@ export interface EncodeOptions {
   preset: string
   crf: number
   audioBitrate?: string
+  /** Bild mit anderen Codec-Argumenten statt x264 (Grafikkarte, siehe `gpuVideoArgs`). */
+  videoArgs?: readonly string[]
   /** FFmpeg-Threads; ohne Angabe entscheidet FFmpeg. */
   threads?: number
   /** Schlüsselbild-Abstand in Bildern (für die Vorschau klein halten). */
@@ -147,12 +149,7 @@ export function buildRenderArgs(compiled: CompiledTimeline, enc: EncodeOptions):
     '[aout]',
     '-r',
     compiled.fps,
-    '-c:v',
-    'libx264',
-    '-preset',
-    enc.preset,
-    '-crf',
-    String(enc.crf),
+    ...(enc.videoArgs ?? ['-c:v', 'libx264', '-preset', enc.preset, '-crf', String(enc.crf)]),
     '-pix_fmt',
     'yuv420p',
     ...(enc.seamless ? ['-bf', '0', '-avoid_negative_ts', 'disabled'] : []),

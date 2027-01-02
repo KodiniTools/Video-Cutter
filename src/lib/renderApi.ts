@@ -24,12 +24,48 @@ export interface RenderOptions {
   normalizeAudio?: boolean
   /** Ohne Neu-Kodieren kopieren (nur im Sonderfall möglich, siehe `losslessCheck`). */
   lossless?: boolean
+  /** Mit der Grafikkarte des Servers kodieren (siehe `fetchGpuEncoder`). */
+  gpu?: boolean
 }
 
 export interface RenderJob {
   jobId: string
   /** Hat der Server verlustfrei kopiert? `false` auch bei altem Backend, das die Option nicht kennt. */
   lossless: boolean
+}
+
+/**
+ * Kann der Server mit der Grafikkarte kodieren? `null` = nein, auch bei einem
+ * älteren Server oder ohne Verbindung (dann bleibt es beim Prozessor).
+ */
+export async function fetchGpuEncoder(): Promise<string | null> {
+  try {
+    const res = await fetch(`${API_BASE}/api/render/gpu`)
+    if (!res.ok) return null
+    const data = (await res.json()) as { encoder?: unknown } | null
+    return typeof data?.encoder === 'string' && data.encoder ? data.encoder : null
+  } catch {
+    return null
+  }
+}
+
+const GPU_KEY = 'videoCutter.exportGpu'
+
+/** Grafikkarte verwenden, wenn es geht? (Standard: ja, je Browser gespeichert.) */
+export function loadGpuChoice(): boolean {
+  try {
+    return localStorage.getItem(GPU_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function saveGpuChoice(on: boolean): void {
+  try {
+    localStorage.setItem(GPU_KEY, on ? 'on' : 'off')
+  } catch {
+    // Ohne Speicher gilt die Wahl nur für diesen Dialog.
+  }
 }
 
 /** Export starten; liefert die Job-ID. */
@@ -56,6 +92,7 @@ export async function startRenderJob(
       name: options.name,
       normalizeAudio: options.normalizeAudio === true,
       ...(options.lossless === true ? { lossless: true } : {}),
+      ...(options.gpu === true ? { gpu: true } : {}),
     }),
     signal,
   })
@@ -81,8 +118,11 @@ export async function startRenderJob(
 }
 
 export interface RenderWatch {
-  /** Erfüllt, wenn der Export fertig ist; abgelehnt bei Fehler. */
-  done: Promise<void>
+  /**
+   * Erfüllt, wenn der Export fertig ist; abgelehnt bei Fehler. `gpu`: mit der
+   * Grafikkarte gerendert, `false` = sie fiel aus, `null` = nicht verlangt.
+   */
+  done: Promise<{ gpu: boolean | null }>
   /** Beobachtung beenden (der Export läuft auf dem Server weiter). */
   stop: () => void
 }
@@ -90,9 +130,9 @@ export interface RenderWatch {
 /** Fortschritt (0–100) eines Exports über Server-Sent Events verfolgen. */
 export function watchRender(jobId: string, onProgress: (percent: number) => void): RenderWatch {
   const source = new EventSource(`${API_BASE}/api/cut/${encodeURIComponent(jobId)}/events`)
-  const done = new Promise<void>((resolve, reject) => {
+  const done = new Promise<{ gpu: boolean | null }>((resolve, reject) => {
     source.onmessage = (ev) => {
-      let data: { state?: unknown; progress?: unknown; error?: unknown }
+      let data: { state?: unknown; progress?: unknown; error?: unknown; gpu?: unknown }
       try {
         data = JSON.parse(String(ev.data)) as typeof data
       } catch {
@@ -102,7 +142,7 @@ export function watchRender(jobId: string, onProgress: (percent: number) => void
         onProgress(Math.min(100, Math.max(0, data.progress)))
       if (data.state === 'done') {
         source.close()
-        resolve()
+        resolve({ gpu: typeof data.gpu === 'boolean' ? data.gpu : null })
       } else if (data.state === 'error') {
         source.close()
         reject(

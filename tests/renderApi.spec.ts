@@ -95,8 +95,8 @@ describe('watchRender', () => {
     expect(source.url).toContain('/api/cut/job-1/events')
     source.send(': ping')
     source.send({ state: 'processing', progress: 40 })
-    source.send({ state: 'done', progress: 250 })
-    await watch.done
+    source.send({ state: 'done', progress: 250, gpu: false })
+    expect(await watch.done).toEqual({ gpu: false })
     expect(seen).toEqual([40, 100])
     expect(source.closed).toBe(true)
   })

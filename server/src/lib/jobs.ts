@@ -13,6 +13,8 @@ export interface JobSnapshot {
   error: string | null
   /** ID des als Video gespeicherten Ergebnisses (nur mit storeResult). */
   mediaId?: string
+  /** Nur Export mit Grafikkarte: `false` = sie ist ausgefallen, der Prozessor hat gerendert. */
+  gpu?: boolean
 }
 
 interface Job {
@@ -32,6 +34,8 @@ interface Job {
   resultMediaId: string | null
   outputPath: string
   outputName: string
+  /** Rechnet die Grafikkarte? `null` = war nicht verlangt. */
+  gpu: boolean | null
   handle: RunHandle | null
   createdAt: number
   listeners: Set<(snap: JobSnapshot) => void>
@@ -44,6 +48,7 @@ function snapshot(job: Job): JobSnapshot {
     progress: job.progress,
     error: job.error,
     ...(job.resultMediaId ? { mediaId: job.resultMediaId } : {}),
+    ...(job.gpu !== null ? { gpu: job.gpu } : {}),
   }
 }
 
@@ -103,6 +108,7 @@ class JobManager {
       resultMediaId: null,
       outputPath: params.outputPath,
       outputName: params.outputName,
+      gpu: null,
       handle: null,
       createdAt: Date.now(),
       listeners: new Set(),
@@ -138,12 +144,21 @@ class JobManager {
     }
   }
 
-  /** Startet den FFmpeg-Lauf. Verwaltet Concurrency-Zähler und Cleanup. */
-  async run(job: Job, args: string[], durationSec: number, env?: NodeJS.ProcessEnv): Promise<void> {
-    this.active++
-    try {
-      const handle = runFfmpeg(
-        args,
+  /**
+   * Startet den FFmpeg-Lauf. Verwaltet Concurrency-Zähler und Cleanup.
+   * `gpuArgs`: erst mit der Grafikkarte versuchen; scheitert das (z. B. Karte
+   * belegt, Bildgröße nicht unterstützt), rendert `args` mit dem Prozessor.
+   */
+  async run(
+    job: Job,
+    args: string[],
+    durationSec: number,
+    env?: NodeJS.ProcessEnv,
+    gpuArgs?: string[],
+  ): Promise<void> {
+    const attempt = (a: string[]): Promise<void> => {
+      job.handle = runFfmpeg(
+        a,
         durationSec,
         (p) => {
           job.progress = p
@@ -151,8 +166,24 @@ class JobManager {
         },
         env,
       )
-      job.handle = handle
-      await handle.promise
+      return job.handle.promise
+    }
+    this.active++
+    try {
+      if (gpuArgs) {
+        job.gpu = true
+        try {
+          await attempt(gpuArgs)
+        } catch (e) {
+          // Abgebrochen: nicht noch einmal anfangen.
+          if (!this.jobs.has(job.id)) throw e
+          console.warn(`Export mit der Grafikkarte fehlgeschlagen, weiter mit dem Prozessor: ${e}`)
+          job.gpu = false
+          job.progress = 0
+          this.emit(job)
+          await attempt(args)
+        }
+      } else await attempt(args)
       if (job.storeResult) {
         // Ergebnis in die Bibliothek übernehmen; die Datei gehört dann dort hin.
         const info = await probeMedia(job.outputPath)

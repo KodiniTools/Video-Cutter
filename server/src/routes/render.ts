@@ -4,6 +4,7 @@ import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { config } from '../config'
 import { customFontsEnv } from '../lib/customFonts'
+import { GPU_QUALITIES, gpuEncoder, gpuVideoArgs } from '../lib/gpu'
 import { jobManager } from '../lib/jobs'
 import { mediaStore } from '../lib/media'
 import { chapterMetadata } from '../lib/render/chapters'
@@ -13,6 +14,7 @@ import {
   filterScriptOption,
   filterText,
   needsFilterScript,
+  type EncodeOptions,
 } from '../lib/render/compile'
 import { ffmpegMajor } from '../lib/ffmpeg'
 import { MICROS_PER_SECOND, docDuration, parseTimelineDoc } from '../lib/render/doc'
@@ -38,6 +40,8 @@ export interface RenderRequest {
   normalizeAudio: boolean
   /** Ohne Neu-Kodieren kopieren (nur im Sonderfall möglich, sonst 422). */
   lossless: boolean
+  /** Mit der Grafikkarte kodieren, wenn der Server eine nutzbare hat. */
+  gpu: boolean
 }
 
 /** Liest die Export-Einstellungen; Unbekanntes fällt auf den Standard zurück. */
@@ -53,6 +57,7 @@ export function parseRenderRequest(body: unknown): RenderRequest {
     outputName: `${base === 'video' ? 'projekt' : base}.mp4`,
     normalizeAudio: b.normalizeAudio === true,
     lossless: b.lossless === true,
+    gpu: b.gpu === true,
   }
 }
 
@@ -65,7 +70,18 @@ export function losslessExt(file: string): string {
 export const renderRouter = Router()
 
 /**
- * POST /api/render  { doc, quality?, name?, normalizeAudio?, lossless? }
+ * GET /api/render/gpu → `{ encoder }`: nutzbarer Encoder der Grafikkarte oder
+ * `null`. Der erste Aufruf prüft ihn mit einem kurzen Testlauf.
+ */
+renderRouter.get(
+  '/render/gpu',
+  asyncHandler(async (_req, res) => {
+    res.json({ encoder: await gpuEncoder() })
+  }),
+)
+
+/**
+ * POST /api/render  { doc, quality?, name?, normalizeAudio?, lossless?, gpu? }
  * Rendert die ganze Timeline in voller Größe (H.264 + AAC, MP4) – mit demselben
  * Compiler wie die Vorschau. Antwort 202 `{ jobId }`; Fortschritt, Download und
  * Abbrechen laufen über die Job-Endpunkte `/api/cut/:id/events`,
@@ -178,7 +194,7 @@ renderRouter.post(
     const filterScript = scriptPath
       ? { path: scriptPath, option: filterScriptOption(await ffmpegMajor()) }
       : undefined
-    const args = buildRenderArgs(compiled, {
+    const encodeOptions: EncodeOptions = {
       ...textOpts,
       ...(filterScript ? { filterScript } : {}),
       ...(chaptersPath ? { chaptersPath } : {}),
@@ -186,7 +202,15 @@ renderRouter.post(
       preset: 'medium',
       crf: RENDER_QUALITIES[settings.quality],
       audioBitrate: '192k',
-    })
+    }
+    const args = buildRenderArgs(compiled, encodeOptions)
+    const encoder = settings.gpu ? await gpuEncoder() : null
+    const gpuArgs = encoder
+      ? buildRenderArgs(compiled, {
+          ...encodeOptions,
+          videoArgs: gpuVideoArgs(encoder, GPU_QUALITIES[settings.quality]),
+        })
+      : undefined
     // Verwendete Videos für die Dauer des Exports gegen Löschen sperren.
     if (assPath) await writeFile(assPath, compiled.ass ?? '', 'utf8')
     if (scriptPath) await writeFile(scriptPath, filter, 'utf8')
@@ -203,7 +227,13 @@ renderRouter.post(
       outputName: settings.outputName,
     })
     // Nicht awaiten: läuft im Hintergrund, der Client verfolgt den Fortschritt.
-    void jobManager.run(job, args, compiled.duration, assPath ? customFontsEnv() : undefined)
+    void jobManager.run(
+      job,
+      args,
+      compiled.duration,
+      assPath ? customFontsEnv() : undefined,
+      gpuArgs,
+    )
 
     res.status(202).json({
       jobId: id,

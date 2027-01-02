@@ -46,6 +46,9 @@ export const config = {
   /** Harte Zeitgrenze pro Job. */
   ffmpegTimeoutMs: num('FFMPEG_TIMEOUT_SEC', 20 * 60) * 1000,
 
+  /** Export mit der Grafikkarte (NVIDIA NVENC), wenn sie nutzbar ist: `auto` oder `off`. */
+  renderGpu: process.env.RENDER_GPU ?? 'auto',
+
   /** Schriften für Text-Einblendungen (libass `fontsdir`). */
   fontsDir: process.env.FONTS_DIR ?? path.resolve(__dirname, '../fonts'),
   /**
